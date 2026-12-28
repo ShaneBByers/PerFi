@@ -14,22 +14,19 @@
     </section>
 
     <Card Title="Current elections">
-        <Side><span class="small muted">match Fidelity and payroll</span></Side>
-        <ChildContent>
-            @Head()
-            @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Hysa))
-            {
-                @Row(line)
-            }
-            @if (_form is null)
-            {
-                <button type="button" @onclick="() => StartNew(data)" disabled="@(data.Accounts.Count == 0)">Add plan</button>
-            }
-            else if (_line is null)
-            {
-                @Editor(data)
-            }
-        </ChildContent>
+        @Head()
+        @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Hysa))
+        {
+            @Row(line)
+        }
+        @if (_form is null)
+        {
+            <button type="button" @onclick="() => StartNew(data)" disabled="@(data.Accounts.Count == 0)">Add plan</button>
+        }
+        else if (_line is null)
+        {
+            @Editor(data)
+        }
     </Card>
 
     @if (data.Lines.Any(l => l.Kind == AccountKind.Hysa))
@@ -84,7 +81,7 @@
                     <span class="dot" style="background:@Labels.KindColor(line.Kind)"></span>@line.AccountName
                     @if (line.Contributor != ContributionContributorType.Self)
                     {
-                        <span class="muted small"> @Labels.Contributor(line.Contributor)</span>
+                        <span class="muted small">@($" · {Labels.Contributor(line.Contributor)}")</span>
                     }
                 </span>
                 <span class="num">@PlanText.Amount(line.Current)</span>

@@ -35,18 +35,17 @@
       "cwd": "${workspaceFolder}/PerFi.Blazor.BFF",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://localhost:5239"
+        "ASPNETCORE_URLS": "http://localhost:5239",
+        "Authentication__AllowInsecureLocalCookie": "true"
       },
       "stopAtEntry": false
     },
     {
       "name": "Blazor",
-      "type": "blazorwasm",
+      "type": "node-terminal",
       "request": "launch",
-      "cwd": "${workspaceFolder}/PerFi.Blazor",
-      "url": "http://localhost:5240",
-      "webRoot": "${workspaceFolder}/PerFi.Blazor",
-      "timeout": 60000
+      "command": "dotnet run --no-build --launch-profile http",
+      "cwd": "${workspaceFolder}/PerFi.Blazor"
     }
   ]
 }
