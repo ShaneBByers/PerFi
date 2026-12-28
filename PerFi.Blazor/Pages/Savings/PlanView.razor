@@ -59,20 +59,6 @@
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    private static string AmountText(AccountContributionPlanResponse? row)
-    {
-        if (row is null)
-            return "Off";
-
-        var parts = new List<string>();
-        if (row.PercentagePerPayCycle != 0) parts.Add($"{Fmt.Number(row.PercentagePerPayCycle)}%");
-        if (row.DollarAmountPerPayCycle != 0) parts.Add(Fmt.Money(row.DollarAmountPerPayCycle));
-        if (row.PercentageAnnual != 0) parts.Add($"{Fmt.Number(row.PercentageAnnual)}% yearly");
-        if (row.DollarAmountAnnual != 0) parts.Add($"{Fmt.Money(row.DollarAmountAnnual)} yearly");
-
-        return parts.Count == 0 ? "Off" : string.Join(" + ", parts);
-    }
-
     private static string Name(PlanLine line)
         => line.Contributor == ContributionContributorType.Self ? line.AccountName : $"{line.AccountName} · {Labels.Contributor(line.Contributor)}";
 
@@ -101,10 +87,10 @@
                         <span class="muted small"> @Labels.Contributor(line.Contributor)</span>
                     }
                 </span>
-                <span class="num">@AmountText(line.Current)</span>
+                <span class="num">@PlanText.Amount(line.Current)</span>
                 <span class="num hide-phone">@Fmt.Money(line.PerPaycheck)<div class="small muted">paycheck</div></span>
                 <span class="num hide-phone">@Fmt.Money(line.PerYear)<div class="small muted">year</div></span>
-                <span class="num small hide-phone @(line.Next is null ? "muted" : "warn")">@(line.Next is { } next ? $"{Fmt.Date(next.EffectiveDate)} → {AmountText(next)}" : "—")</span>
+                <span class="num small hide-phone @(line.Next is null ? "muted" : "warn")">@(line.Next is { } next ? $"{Fmt.Date(next.EffectiveDate)} → {PlanText.Amount(next)}" : "—")</span>
                 <button type="button" @onclick="() => Start(line)">Change</button>
             </div>
             @if (open)
@@ -229,7 +215,7 @@
                         {
                             <tr>
                                 <td>@Fmt.FullDate(row.EffectiveDate) @if (row.EffectiveDate > Today) { <span class="pf-badge">Upcoming</span> }</td>
-                                <td class="num">@AmountText(row)</td>
+                                <td class="num">@PlanText.Amount(row)</td>
                                 <td class="num"><button type="button" class="small-button" aria-label="Remove this change" @onclick="() => RemoveAsync(row)">Remove</button></td>
                             </tr>
                         }

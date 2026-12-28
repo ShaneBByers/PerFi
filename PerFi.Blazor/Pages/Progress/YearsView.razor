@@ -1,0 +1,66 @@
+@inject InsightsApiClient Insights
+
+<Loader T="YearsSummary" Load="Load" Context="data">
+    @if (data.FirstEntry is not { } first)
+    {
+        <Card Title="No entries">
+            <a href="update">Update</a>
+        </Card>
+    }
+    else
+    {
+        var newest = data.Years.Reverse().ToList();
+        var partialFirst = first.Month > 1 || first.Day > 15;
+
+        <Card Title="Investments by year">
+            <BarChart Label="You, employer and market by year" TotalName="Change" Height="220"
+                      Series="@([new("You", "var(--you)"), new("Employer", "var(--employer)"), new("Market", "var(--market)")])"
+                      Columns="@([.. data.Years.Select(y => new ChartColumn(y.Year.ToString(), y.Year.ToString(), [y.Change.You, y.Change.Employer, y.Change.Market]))])" />
+        </Card>
+
+        <Card Title="Year by year">
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr>
+                        <th></th>
+                        @foreach (var year in newest)
+                        {
+                            <th class="num">@year.Year@(partialFirst && year.Year == first.Year ? "*" : "") @(year.IsCurrent ? "so far" : "")</th>
+                        }
+                    </tr>
+                    @Row("Start", newest, y => Fmt.Money(y.Start))
+                    @Row("End", newest, y => Fmt.Money(y.End))
+                    @Row("Change", newest, y => Fmt.Delta(y.Change.Net), y => Fmt.Tone(y.Change.Net))
+                    @Row("You", newest, y => Fmt.Delta(y.Change.You), y => Fmt.Tone(y.Change.You))
+                    @Row("Employer", newest, y => Fmt.Delta(y.Change.Employer), y => Fmt.Tone(y.Change.Employer))
+                    @Row("Market", newest, y => Fmt.Delta(y.Change.Market), y => Fmt.Tone(y.Change.Market))
+                    @Row("Debt paid", newest, y => Fmt.Delta(y.Change.Debt), y => Fmt.Tone(y.Change.Debt))
+                    @Row("Savings rate, yours", newest, y => Fmt.Rate(y.YourRate))
+                    @Row("With employer", newest, y => Fmt.Rate(y.TotalRate))
+                    @Row("Spending", newest, y => Fmt.Money(y.Spending))
+                    @Row("Best entry", newest, y => Fmt.Delta(y.BestEntry), y => Fmt.Tone(y.BestEntry))
+                    @Row("Worst entry", newest, y => Fmt.Delta(y.WorstEntry), y => Fmt.Tone(y.WorstEntry))
+                </table>
+            </div>
+            @if (partialFirst)
+            {
+                <div class="small muted">* from @Fmt.Month(first)</div>
+            }
+        </Card>
+    }
+</Loader>
+
+@code {
+    private Task<YearsSummary> Load() => Insights.GetAsync<YearsSummary>("api/progress/years");
+
+    private static RenderFragment Row(string label, IReadOnlyList<YearRow> years, Func<YearRow, string> value, Func<YearRow, string>? tone = null) => __builder =>
+    {
+        <tr>
+            <td>@label</td>
+            @foreach (var year in years)
+            {
+                <td class="num @(tone?.Invoke(year))">@value(year)</td>
+            }
+        </tr>
+    };
+}

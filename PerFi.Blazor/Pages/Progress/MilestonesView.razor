@@ -1,0 +1,107 @@
+@using System.Globalization
+@inject InsightsApiClient Insights
+
+<Segmented Label="Series" Options="Series" Value="@_series.ToString()" ValueChanged="value => _series = Enum.Parse<MilestoneSeries>(value)" />
+
+<Loader T="MilestoneSummary" Key="@_series.ToString()" Load="Load" Context="data">
+    @{
+        var name = Series.First(s => s.Value == data.Series.ToString()).Text;
+    }
+    <div class="grid2">
+        <Card Title="Levels">
+            @if (data.Levels.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="pf-table">
+                        <tr><th></th><th class="num">Reached</th><th class="num">Age</th><th class="num">Took</th></tr>
+                        @foreach (var level in data.Levels.Reverse())
+                        {
+                            <tr>
+                                <td>@Fmt.Money(level.Level)</td>
+                                <td class="num @(level.IsEstimate ? "warn" : null)">@(level.IsEstimate ? $"~{Fmt.Month(level.Date)}" : Fmt.FullDate(level.Date))</td>
+                                <td class="num">@(level.Age?.ToString() ?? Fmt.None)</td>
+                                <td class="num muted">@(level.MonthsTaken is { } months ? $"{months} mo" : Fmt.None)</td>
+                            </tr>
+                        }
+                    </table>
+                </div>
+            }
+        </Card>
+        <div class="stack">
+            @Dated("Birthdays", name, data.Birthdays, number => $"Age {number}")
+            @Dated("January 1", name, data.NewYears, number => number.ToString(CultureInfo.InvariantCulture))
+        </div>
+    </div>
+
+    <div class="grid2">
+        <Card Title="Records">
+            @if (data.Records is { } records)
+            {
+                @Record("Best entry", records.BestEntry)
+                @Record("Best market", records.BestMarket)
+                @Record("Worst market", records.WorstMarket)
+                <Line Label="You invested, all time" Value="@Fmt.Money(records.You)" />
+                <Line Label="Market, all time" Value="@Fmt.Money(records.Market)" />
+            }
+            else
+            {
+                <div class="pf-empty">—</div>
+            }
+        </Card>
+        <Card Title="Goals" Planned="true" />
+    </div>
+</Loader>
+
+@code {
+    private static readonly IReadOnlyList<(string Value, string Text)> Series =
+    [
+        (nameof(MilestoneSeries.NetWorth), "Net worth"),
+        (nameof(MilestoneSeries.Invested), "Invested"),
+        (nameof(MilestoneSeries.Retirement), "Retirement"),
+        (nameof(MilestoneSeries.Health), "Health"),
+        (nameof(MilestoneSeries.Investing), "Investing")
+    ];
+
+    private MilestoneSeries _series = MilestoneSeries.NetWorth;
+
+    private Task<MilestoneSummary> Load() => Insights.GetAsync<MilestoneSummary>($"api/progress/milestones?series={_series}");
+
+    private static RenderFragment Dated(string title, string name, IReadOnlyList<DatedRow> rows, Func<int, string> label) => __builder =>
+    {
+        <Card Title="@title">
+            @if (rows.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="pf-table">
+                        <tr><th></th><th class="num">Entry</th><th class="num">@name</th><th class="num">Change</th></tr>
+                        @foreach (var row in rows.Reverse())
+                        {
+                            <tr>
+                                <td>@label(row.Number)</td>
+                                <td class="num">@Fmt.FullDate(row.EntryDate)</td>
+                                <td class="num">@Fmt.Money(row.Value)</td>
+                                <td class="num @Fmt.Tone(row.Change)">@Fmt.Delta(row.Change)</td>
+                            </tr>
+                        }
+                    </table>
+                </div>
+            }
+        </Card>
+    };
+
+    private static RenderFragment Record(string label, DatedValue? record) => __builder =>
+    {
+        if (record is not null)
+        {
+            <Line Label="@($"{label} · {Fmt.FullDate(record.Date)}")" Value="@Fmt.Delta(record.Value)" Tone="@Fmt.Tone(record.Value)" />
+        }
+    };
+}

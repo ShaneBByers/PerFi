@@ -42,6 +42,20 @@ public static class RequestValidator
         return errors;
     }
 
+    public static IReadOnlyDictionary<string, string[]> ValidateSeries(string? series, out MilestoneSeries milestoneSeries)
+    {
+        var errors = new Dictionary<string, string[]>();
+        milestoneSeries = MilestoneSeries.NetWorth;
+
+        if (!string.IsNullOrEmpty(series)
+            && !(Enum.TryParse(series, ignoreCase: true, out milestoneSeries) && Enum.IsDefined(milestoneSeries) && !int.TryParse(series, out _)))
+        {
+            errors[nameof(series)] = [$"Series must be one of: {string.Join(", ", Enum.GetNames<MilestoneSeries>())}."];
+        }
+
+        return errors;
+    }
+
     public static IReadOnlyDictionary<string, string[]> ValidateDraftSource(string? source, out DraftSource draftSource)
     {
         var errors = new Dictionary<string, string[]>();

@@ -1,0 +1,32 @@
+@page "/progress/{Tab?}"
+@attribute [Authorize]
+
+<PageTitle>Progress</PageTitle>
+
+<div class="pf-head"><h1>Progress</h1></div>
+
+<Tabs Base="progress" Current="@Current"
+      Items="@([new("milestones", "Milestones"), new("upcoming", "Upcoming"), new("years", "Years"), new("debt", "Debt")])" />
+
+@switch (Current)
+{
+    case "upcoming":
+        <UpcomingView />
+        break;
+    case "years":
+        <YearsView />
+        break;
+    case "debt":
+        <DebtView />
+        break;
+    default:
+        <MilestonesView />
+        break;
+}
+
+@code {
+    [Parameter]
+    public string? Tab { get; set; }
+
+    private string Current => Tab is "upcoming" or "years" or "debt" ? Tab : "milestones";
+}

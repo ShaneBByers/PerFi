@@ -1,0 +1,47 @@
+@inject InsightsApiClient Insights
+
+<Loader T="DebtSummary" Load="Load" Context="data">
+    <section class="pf-card">
+        <div class="stats">
+            <Stat Label="Total owed" Value="@Fmt.Money(data.TotalOwed)" />
+            <Stat Label="Paid since tracking" Value="@Fmt.Money(data.PaidSinceTracking)" />
+            <Stat Label="Property − mortgage" Value="@Fmt.Money(data.PropertyLessMortgage)" />
+        </div>
+    </section>
+
+    @if (data.Loans.Count == 0)
+    {
+        <Card Title="Loans">
+            <div class="pf-empty">—</div>
+        </Card>
+    }
+
+    <div class="grid2">
+        @foreach (var loan in data.Loans)
+        {
+            <Card Title="@loan.Name" @key="loan.AccountId">
+                <div class="stats">
+                    <Stat Label="Owed" Value="@Fmt.Money(loan.Owed)" />
+                    <Stat Label="Paid" Value="@Fmt.Money(loan.Paid)" Sub="@($"{Math.Round(loan.PercentPaid ?? 0)}% of {Fmt.Short(loan.LargestOwed)}")" />
+                    @if (loan.PaidOff is { } done)
+                    {
+                        <Stat Label="Paid off" Value="@Fmt.Month(done)" Tone="up" />
+                    }
+                    else if (loan.Kind == AccountKind.Loan)
+                    {
+                        <Stat Label="Paid off about" Value="@(loan.Estimate is { } estimate ? Fmt.Month(estimate) : Fmt.None)"
+                              Sub="@(loan.MonthlyPace is { } pace ? $"{Fmt.Money(pace)} / mo" : null)" />
+                    }
+                </div>
+                <SeriesChart Label="@($"{loan.Name} owed")" Height="180"
+                             Labels="@([.. loan.Series.Select(p => Fmt.Month(p.Date))])"
+                             Titles="@([.. loan.Series.Select(p => Fmt.FullDate(p.Date))])"
+                             Series="@([new("Owed", "var(--debt)", [.. loan.Series.Select(p => (decimal?)p.Value)])])" />
+            </Card>
+        }
+    </div>
+</Loader>
+
+@code {
+    private Task<DebtSummary> Load() => Insights.GetAsync<DebtSummary>("api/progress/debt");
+}

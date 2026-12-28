@@ -1,0 +1,60 @@
+@inject InsightsApiClient Insights
+
+<Loader T="UpcomingSummary" Load="Load" Context="data">
+    @Block("Next 12 months", data.NextYear)
+    @Block("Later", data.Later)
+</Loader>
+
+@code {
+    private Task<UpcomingSummary> Load() => Insights.GetAsync<UpcomingSummary>("api/progress/upcoming");
+
+    private static RenderFragment Block(string title, IReadOnlyList<UpcomingItem> items) => __builder =>
+    {
+        <Card Title="@title">
+            @if (items.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="pf-table">
+                        <tr><th>When</th><th>What</th><th class="num">Age</th><th class="num">In</th></tr>
+                        @foreach (var item in items)
+                        {
+                            <tr>
+                                <td>@Fmt.FullDate(item.Date)</td>
+                                <td class="left">@What(item) <span class="pf-badge">@item.Type</span></td>
+                                <td class="num">@(item.Age?.ToString() ?? Fmt.None)</td>
+                                <td class="num muted">@Away(item.Date)</td>
+                            </tr>
+                        }
+                    </table>
+                </div>
+            }
+        </Card>
+    };
+
+    private static string What(UpcomingItem item) => item.Type switch
+    {
+        UpcomingType.Plan => $"{item.AccountName}{(item.Contributor is { } c && c != ContributionContributorType.Self ? $" {Labels.Contributor(c).ToLowerInvariant()}" : "")} → {PlanText.Amount(item.Plan)}",
+        UpcomingType.Level => $"{(item.Series == MilestoneSeries.NetWorth ? "Net worth" : item.Series.ToString())} {Fmt.Money(item.Level)}",
+        UpcomingType.Debt => $"{item.AccountName} paid off",
+        _ => item.AgeEvent switch
+        {
+            AgeEvent.RuleOf55 => "Rule of 55 year",
+            AgeEvent.EarlyWithdrawal => "59½ · no early penalty",
+            AgeEvent.SocialSecurity => "Social Security can start",
+            AgeEvent.Medicare => "Medicare",
+            _ => "Required distributions"
+        }
+    };
+
+    private static string Away(DateOnly date)
+    {
+        var days = date.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber;
+        return days < 45 ? $"{Math.Max(0, (int)Math.Round(days / 7.0))} wk"
+            : days < 730 ? $"{(int)Math.Round(days / 30.4)} mo"
+            : $"{(int)Math.Round(days / 365.25)} yr";
+    }
+}
