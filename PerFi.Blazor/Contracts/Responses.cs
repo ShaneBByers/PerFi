@@ -21,7 +21,9 @@ public enum PayCycleType
 
 public sealed record InstitutionIdentityResponse(int Id, string Name);
 
-public sealed record AccountResponse(int Id, string Name, int DisplayOrder, InstitutionIdentityResponse Institution, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage);
+public sealed record AccountResponse(
+    int Id, string Name, int DisplayOrder, InstitutionIdentityResponse Institution, AccountKind Kind,
+    TaxTreatment? TaxTreatment, DateOnly? ClosedDate, decimal ExpectedAnnualGrowthPercentage);
 
 public sealed record InstitutionResponse(int Id, string Name, int DisplayOrder, IReadOnlyList<AccountResponse> Accounts);
 

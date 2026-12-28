@@ -6,8 +6,12 @@ public sealed record CreateInstitutionRequest(string InstitutionName);
 public sealed record UpdateInstitutionRequest(string InstitutionName);
 public sealed record ReorderInstitutionsRequest(IReadOnlyList<int> OrderedInstitutionIds);
 
-public sealed record CreateAccountRequest(string AccountName, int InstitutionId, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage);
-public sealed record UpdateAccountRequest(string AccountName, int InstitutionId, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage);
+public sealed record CreateAccountRequest(
+    string AccountName, int InstitutionId, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage,
+    TaxTreatment? TaxTreatment, DateOnly? ClosedDate);
+public sealed record UpdateAccountRequest(
+    string AccountName, int InstitutionId, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage,
+    TaxTreatment? TaxTreatment, DateOnly? ClosedDate);
 public sealed record ReorderAccountsRequest(IReadOnlyList<int> OrderedAccountIds);
 
 public sealed record CreateFinanceSnapshotRequest(DateOnly SnapshotDate, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap);

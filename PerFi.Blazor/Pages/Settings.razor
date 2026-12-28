@@ -140,7 +140,10 @@
                         <div>
                             <h2>Accounts</h2>
                         </div>
-                        <button class="btn btn-primary" type="button" @onclick="StartCreateInstitution">Add Institution</button>
+                        <div class="d-flex gap-2">
+                            <button type="button" @onclick="() => showClosed = !showClosed">@(showClosed ? "Hide closed" : "Show closed")</button>
+                            <button class="btn btn-primary" type="button" @onclick="StartCreateInstitution">Add Institution</button>
+                        </div>
                     </div>
 
                     <LoadingState IsVisible="@isLoading" />
@@ -156,7 +159,7 @@
                                         <th>Name</th>
                                         <th>Kind</th>
                                         <th>Growth %</th>
-                                        <th>Tax <span class="pf-badge plan">Planned</span></th>
+                                        <th>Tax</th>
                                         <th>Source <span class="pf-badge plan">Planned</span></th>
                                         <th class="text-end">Actions</th>
                                     </tr>
@@ -164,7 +167,7 @@
                                 <tbody>
                                     @foreach (var institution in institutions)
                                     {
-                                        var institutionAccounts = accounts.Where(account => account.Institution.Id == institution.Id).ToList();
+                                        var institutionAccounts = accounts.Where(account => account.Institution.Id == institution.Id && (showClosed || account.ClosedDate is null)).ToList();
                                         var isExpanded = expandedInstitutionIds.Contains(institution.Id);
                                         <tr class="group-row">
                                             <td class="order-column">
@@ -201,10 +204,16 @@
                                                     <td class="order-column">
                                                         <OrderStepper OnMoveUp="() => MoveAccountWithinInstitutionAsync(institution.Id, account.Id, -1)" OnMoveDown="() => MoveAccountWithinInstitutionAsync(institution.Id, account.Id, 1)" />
                                                     </td>
-                                                    <td class="type-name-cell">@account.Name</td>
+                                                    <td class="type-name-cell">
+                                                        @account.Name
+                                                        @if (account.ClosedDate is { } closed)
+                                                        {
+                                                            <span class="row-subtext">Closed @Fmt.FullDate(closed)</span>
+                                                        }
+                                                    </td>
                                                     <td>@Labels.Kind(account.Kind)</td>
                                                     <td>@account.ExpectedAnnualGrowthPercentage.ToString("0.####")%</td>
-                                                    <td>—</td>
+                                                    <td>@Labels.Tax(account.TaxTreatment)</td>
                                                     <td>—</td>
                                                     <td class="text-end">
                                                         <div class="row-actions">
@@ -373,6 +382,12 @@
                     </InputSelect>
                 </div>
                 <div class="col-md-6">
+                    <label class="form-label" for="accountTax">Tax</label>
+                    <select id="accountTax" class="form-select" @bind="createAccountModel.TaxTreatment">
+                        @TaxOptions
+                    </select>
+                </div>
+                <div class="col-md-6">
                     <label class="form-label" for="accountGrowth">Expected Annual Growth %</label>
                     <InputNumber id="accountGrowth" class="form-control" @bind-Value="createAccountModel.ExpectedAnnualGrowthPercentage" />
                 </div>
@@ -410,6 +425,16 @@
                             <option value="@kind">@Labels.Kind(kind)</option>
                         }
                     </InputSelect>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="editAccountTax">Tax</label>
+                    <select id="editAccountTax" class="form-select" @bind="editAccountModel.TaxTreatment">
+                        @TaxOptions
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="editAccountClosed">Closed</label>
+                    <input type="date" id="editAccountClosed" class="form-control" @bind="editAccountModel.ClosedDate" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="editAccountGrowth">Expected Annual Growth %</label>
@@ -590,6 +615,16 @@
     private bool isCreatingSalaryProgression;
 
     private static readonly AccountKind[] AccountKinds = [.. Enum.GetValues<AccountKind>().Where(k => k != AccountKind.Other), AccountKind.Other];
+    private bool showClosed;
+
+    private static RenderFragment TaxOptions => __builder =>
+    {
+        <option value="">—</option>
+        @foreach (var treatment in Enum.GetValues<TaxTreatment>())
+        {
+            <option value="@treatment">@Labels.Tax(treatment)</option>
+        }
+    };
 
     private readonly HashSet<int> expandedInstitutionIds = [];
     private readonly HashSet<int> knownInstitutionIds = [];
@@ -876,6 +911,7 @@
         createAccountModel.AccountName = string.Empty;
         createAccountModel.InstitutionId = institutionId;
         createAccountModel.Kind = AccountKind.Checking;
+        createAccountModel.TaxTreatment = null;
         createAccountModel.ExpectedAnnualGrowthPercentage = 0;
         isCreatingAccount = true;
     }
@@ -890,7 +926,8 @@
     {
         isSubmitting = true;
 
-        var result = await AccountsApiClient.CreateAsync(createAccountModel.AccountName, createAccountModel.InstitutionId, createAccountModel.Kind, createAccountModel.ExpectedAnnualGrowthPercentage);
+        var result = await AccountsApiClient.CreateAsync(new CreateAccountRequest(createAccountModel.AccountName, createAccountModel.InstitutionId,
+            createAccountModel.Kind, createAccountModel.ExpectedAnnualGrowthPercentage, createAccountModel.TaxTreatment, ClosedDate: null));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -911,7 +948,8 @@
 
         isSubmitting = true;
 
-        var result = await AccountsApiClient.UpdateAsync(editAccountModel.Id, editAccountModel.AccountName, editAccountModel.InstitutionId, editAccountModel.Kind, editAccountModel.ExpectedAnnualGrowthPercentage);
+        var result = await AccountsApiClient.UpdateAsync(editAccountModel.Id, new UpdateAccountRequest(editAccountModel.AccountName, editAccountModel.InstitutionId,
+            editAccountModel.Kind, editAccountModel.ExpectedAnnualGrowthPercentage, editAccountModel.TaxTreatment, editAccountModel.ClosedDate));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -933,6 +971,8 @@
             AccountName = account.Name,
             InstitutionId = account.Institution.Id,
             Kind = account.Kind,
+            TaxTreatment = account.TaxTreatment,
+            ClosedDate = account.ClosedDate,
             ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage
         };
     }
@@ -1223,6 +1263,7 @@
         public string AccountName { get; set; } = string.Empty;
         public int InstitutionId { get; set; }
         public AccountKind Kind { get; set; }
+        public TaxTreatment? TaxTreatment { get; set; }
         public decimal ExpectedAnnualGrowthPercentage { get; set; }
     }
 
@@ -1232,6 +1273,8 @@
         public string AccountName { get; set; } = string.Empty;
         public int InstitutionId { get; set; }
         public AccountKind Kind { get; set; }
+        public TaxTreatment? TaxTreatment { get; set; }
+        public DateOnly? ClosedDate { get; set; }
         public decimal ExpectedAnnualGrowthPercentage { get; set; }
     }
 

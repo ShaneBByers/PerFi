@@ -9,6 +9,8 @@ internal static class AccountMapping
         => new(entity.Id, entity.Name, entity.Kind, entity.InstitutionId)
         {
             DisplayOrder = entity.DisplayOrder,
+            TaxTreatment = entity.TaxTreatment,
+            ClosedDate = entity.ClosedDate,
             ExpectedAnnualGrowthPercentage = entity.ExpectedAnnualGrowthPercentage
         };
 }

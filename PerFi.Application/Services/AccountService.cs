@@ -30,6 +30,8 @@ internal class AccountService(
         {
             var account = new Account(command.AccountName, command.Kind)
             {
+                TaxTreatment = command.TaxTreatment,
+                ClosedDate = command.ClosedDate,
                 ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
             };
             var result = await accountRepository.AddAccountAsync(account, command.InstitutionId, cancellationToken);
@@ -56,10 +58,20 @@ internal class AccountService(
         if (institution is null)
             return Result.Failure($"Institution with ID '{command.InstitutionId}' not found.");
 
+        // Closing must not hide money that is already recorded.
+        if (command.ClosedDate is { } closed
+            && await accountRepository.GetLastBalanceDateAsync(command.AccountId, cancellationToken) is { } lastBalance
+            && lastBalance >= closed)
+        {
+            return Result.Failure($"The account has a balance on {lastBalance:yyyy-MM-dd}. Choose a later closed date.");
+        }
+
         try
         {
             var account = new Account(command.AccountId, command.AccountName, command.Kind)
             {
+                TaxTreatment = command.TaxTreatment,
+                ClosedDate = command.ClosedDate,
                 ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
             };
             return await accountRepository.UpdateAccountAsync(account, command.InstitutionId, cancellationToken);

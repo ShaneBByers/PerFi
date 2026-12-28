@@ -39,6 +39,25 @@ public class UpdateFormCalculatorTests
     }
 
     [Fact]
+    public void ClosedAccounts_CountAsZeroAndLeaveTheUpdate()
+    {
+        var sample = new Sample()
+            .Account(Retirement, AccountKind.Plan401k).Account(Loan, AccountKind.Loan, closed: "2026-01-23")
+            .Plan(Loan, "2026-01-01", perPayCycle: 25)
+            .Entry("2026-01-09", (Retirement, 1000), (Loan, -500))
+            .Entry("2026-01-23", (Retirement, 1100));
+        var data = sample.Build();
+
+        var ledger = new Ledger(data);
+        var form = UpdateFormCalculator.Calculate(data, null, DraftSource.Plan);
+
+        Assert.Equal(-500, ledger.Balance(0, Loan));
+        Assert.Equal(0, ledger.Balance(1, Loan));
+        Assert.DoesNotContain(form.Draft, row => row.AccountId == Loan);
+        Assert.DoesNotContain(form.Institutions.SelectMany(i => i.Accounts), account => account.AccountId == Loan);
+    }
+
+    [Fact]
     public void FromPlan_UsesThePlanAmounts()
     {
         var form = UpdateFormCalculator.Calculate(Basic().Build(), null, DraftSource.Plan);

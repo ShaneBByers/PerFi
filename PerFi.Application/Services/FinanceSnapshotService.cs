@@ -22,7 +22,7 @@ internal class FinanceSnapshotService(
         if (command is null)
             return Result<FinanceSnapshot>.Failure("Create snapshot command cannot be null.");
 
-        var accountBalancesResult = await BuildAccountBalancesAsync(command.AccountIdToBalanceMap, cancellationToken);
+        var accountBalancesResult = await BuildAccountBalancesAsync(command.SnapshotDate, command.AccountIdToBalanceMap, cancellationToken);
         if (!accountBalancesResult.IsSuccess)
             return Result<FinanceSnapshot>.Failure(accountBalancesResult.Error ?? "Unable to build account balances.");
 
@@ -49,7 +49,7 @@ internal class FinanceSnapshotService(
         if (existing is null)
             return Result.Failure($"Snapshot with ID '{command.SnapshotId}' not found.");
 
-        var accountBalancesResult = await BuildAccountBalancesAsync(command.AccountIdToBalanceMap, cancellationToken);
+        var accountBalancesResult = await BuildAccountBalancesAsync(command.SnapshotDate, command.AccountIdToBalanceMap, cancellationToken);
         if (!accountBalancesResult.IsSuccess)
             return Result.Failure(accountBalancesResult.Error ?? "Unable to build account balances.");
 
@@ -94,6 +94,7 @@ internal class FinanceSnapshotService(
         => await financeSnapshotRepository.DeleteSnapshotAsync(snapshotId, cancellationToken);
 
     private async Task<Result<IReadOnlyList<AccountBalance>>> BuildAccountBalancesAsync(
+        DateOnly date,
         IReadOnlyDictionary<int, decimal>? accountIdToBalanceMap,
         CancellationToken cancellationToken)
     {
@@ -107,6 +108,9 @@ internal class FinanceSnapshotService(
             var account = await accountRepository.GetAccountByIdAsync(accountId, cancellationToken);
             if (account is null)
                 return Result<IReadOnlyList<AccountBalance>>.Failure($"Account with ID '{accountId}' does not exist.");
+
+            if (balance != 0 && account.ClosedDate <= date)
+                return Result<IReadOnlyList<AccountBalance>>.Failure($"Account '{account.Name}' was closed on {account.ClosedDate:yyyy-MM-dd}.");
 
             try
             {

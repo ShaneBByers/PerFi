@@ -69,14 +69,14 @@ public static class RequestValidator
         return errors;
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
+    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment = null)
     {
-        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage);
+        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage, taxTreatment);
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
+    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment = null)
     {
-        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage);
+        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage, taxTreatment);
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateCreateInstitutionRequest(string? institutionName)
@@ -220,9 +220,12 @@ public static class RequestValidator
         return errors;
     }
 
-    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
+    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment)
     {
         var errors = new Dictionary<string, string[]>();
+
+        if (taxTreatment is { } treatment && !Enum.IsDefined(treatment))
+            errors[nameof(taxTreatment)] = ["Tax treatment is not valid."];
 
         if (string.IsNullOrWhiteSpace(accountName))
             errors[nameof(accountName)] = ["Account name is required."];

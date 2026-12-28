@@ -39,6 +39,13 @@ public static class Labels
         _ => "var(--other)"
     };
 
+    public static string Tax(TaxTreatment? treatment) => treatment switch
+    {
+        TaxTreatment.PreTax => "Pre-tax",
+        null => "—",
+        _ => treatment.Value.ToString()
+    };
+
     public static string Measure(GoalMeasure measure) => measure switch
     {
         GoalMeasure.AllInvestments => "All investments",

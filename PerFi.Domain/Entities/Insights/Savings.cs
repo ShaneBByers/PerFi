@@ -56,7 +56,8 @@ public sealed record PlanLine(
     AccountContributionPlan? Next,
     decimal PerPaycheck,
     decimal PerYear,
-    IReadOnlyList<AccountContributionPlan> Rows);
+    IReadOnlyList<AccountContributionPlan> Rows,
+    bool IsClosed = false);
 
 public sealed record PlanAccount(int AccountId, string Name, AccountKind Kind);
 

@@ -8,4 +8,6 @@ public sealed record AccountResponse(
     int DisplayOrder,
     InstitutionIdentityResponse Institution,
     AccountKind Kind,
+    TaxTreatment? TaxTreatment,
+    DateOnly? ClosedDate,
     decimal ExpectedAnnualGrowthPercentage);

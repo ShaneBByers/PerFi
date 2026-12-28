@@ -132,7 +132,9 @@ public sealed class ExportBackupOperation(
                 account.DisplayOrder,
                 account.Kind.ToString(),
                 account.ExpectedAnnualGrowthPercentage,
-                BuildAccountContributionPlans(contributionPlansByAccountId[account.Id])))]))];
+                BuildAccountContributionPlans(contributionPlansByAccountId[account.Id]),
+                account.TaxTreatment?.ToString(),
+                account.ClosedDate))]))];
 
     private static IReadOnlyList<BackupAccountContributionPlan> BuildAccountContributionPlans(
         IReadOnlyList<AccountContributionPlan> plans)

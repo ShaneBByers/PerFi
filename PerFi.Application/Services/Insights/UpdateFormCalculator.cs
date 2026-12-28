@@ -69,6 +69,7 @@ internal static class UpdateFormCalculator
         }
 
         var draft = drafts
+            .Where(item => !accounts[item.Item.AccountId].IsClosedOn(item.Date))
             .GroupBy(item => (item.Item.AccountId, item.Item.Contributor))
             .SelectMany(group =>
             {
@@ -92,7 +93,7 @@ internal static class UpdateFormCalculator
             date,
             previousDate,
             existingId,
-            Institutions(data, ledger, previous, existingId is null ? -1 : existing),
+            Institutions(data, ledger, date, previous, existingId is null ? -1 : existing),
             draft,
             [.. recorded.Select(c => new ContributionEntry(c.Id, c.Date, c.Amount, c.Contributor, c.AccountId,
                 accounts[c.AccountId].Name, accounts[c.AccountId].Kind))]);
@@ -120,7 +121,7 @@ internal static class UpdateFormCalculator
     }
 
     // "existing" is the entry already saved on the chosen date, or -1.
-    private static List<UpdateInstitution> Institutions(FinanceData data, Ledger ledger, int previous, int existing)
+    private static List<UpdateInstitution> Institutions(FinanceData data, Ledger ledger, DateOnly date, int previous, int existing)
     {
         var accounts = ledger.Accounts.ToDictionary(account => account.Id);
         var institutions = data.Institutions.ToDictionary(institution => institution.Id);
@@ -128,6 +129,7 @@ internal static class UpdateFormCalculator
         return
         [
             .. data.Accounts
+                .Where(account => !accounts[account.Id].IsClosedOn(date))
                 .GroupBy(account => account.InstitutionId)
                 .Select(group => (Institution: institutions.GetValueOrDefault(group.Key), Accounts: group))
                 .OrderBy(item => item.Institution?.DisplayOrder ?? int.MaxValue)

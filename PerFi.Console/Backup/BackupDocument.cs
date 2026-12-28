@@ -18,10 +18,10 @@ public sealed record BackupDocument(
     IReadOnlyList<BackupTransaction> Transactions,
     IReadOnlyList<BackupContribution> Contributions)
 {
-    public const string CurrentSchemaVersion = "1.2";
+    public const string CurrentSchemaVersion = "1.4";
 
     // Older files still import; anything they lack stays empty.
-    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", CurrentSchemaVersion];
+    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", "1.2", "1.3", CurrentSchemaVersion];
 }
 
 public sealed record BackupUserConfiguration(
@@ -41,7 +41,9 @@ public sealed record BackupAccount(
     int DisplayOrderInGroup,
     string? Kind,
     decimal ExpectedAnnualGrowthPercentage,
-    IReadOnlyList<BackupAccountContributionPlan>? ContributionPlans);
+    IReadOnlyList<BackupAccountContributionPlan>? ContributionPlans,
+    string? TaxTreatment = null,
+    DateOnly? ClosedDate = null);
 
 public sealed record BackupAccountContributionPlan(
     string ContributorType,

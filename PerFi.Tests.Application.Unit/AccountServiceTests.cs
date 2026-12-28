@@ -144,6 +144,27 @@ public class AccountServiceTests
     }
 
     [Fact]
+    public async Task UpdateAccountAsync_ClosingOnOrBeforeARecordedBalance_Fails()
+    {
+        var accountRepo = new Mock<IAccountRepository>();
+        accountRepo.Setup(repo => repo.GetAccountByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Account(1, "Loan", AccountKind.Loan, 1));
+        accountRepo.Setup(repo => repo.GetLastBalanceDateAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DateOnly(2026, 3, 6));
+        var institutionRepo = new Mock<IInstitutionRepository>();
+        institutionRepo.Setup(repo => repo.GetInstitutionByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Institution(1, "Bank", []));
+        var service = new AccountService(accountRepo.Object, institutionRepo.Object);
+
+        var result = await service.UpdateAccountAsync(
+            new UpdateAccountCommand(1, "Loan", 1, AccountKind.Loan, 0m, ClosedDate: new DateOnly(2026, 3, 6)));
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("2026-03-06", result.Error);
+        accountRepo.Verify(repo => repo.UpdateAccountAsync(It.IsAny<Account>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task UpdateAccountAsync_WithMissingInstitution_ReturnsFailure()
     {
         var accountRepo = new Mock<IAccountRepository>();

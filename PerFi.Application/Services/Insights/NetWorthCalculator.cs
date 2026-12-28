@@ -16,7 +16,7 @@ internal static class NetWorthCalculator
         var baseline = ledger.Baseline(range);
         var shown = ledger.Count == 0 ? [] : Enumerable.Range(ledger.ChartStart(range), ledger.Count - ledger.ChartStart(range)).ToList();
 
-        var groups = ledger.Accounts
+        var groups = OpenDuring(ledger, range)
             .GroupBy(account => account.Group)
             .OrderBy(group => group.Key)
             .Select(group =>
@@ -57,7 +57,7 @@ internal static class NetWorthCalculator
             .Select(index => new InvestmentStep(ledger.Dates[index], ledger.Step(index, Invested)))
             .ToList();
 
-        var kinds = ledger.Accounts
+        var kinds = OpenDuring(ledger, range)
             .Where(Invested)
             .GroupBy(account => account.Kind)
             .OrderBy(group => group.Key)
@@ -117,6 +117,12 @@ internal static class NetWorthCalculator
     private static DateOnly? LatestDate(Ledger ledger) => ledger.Count == 0 ? null : ledger.Dates[ledger.Last];
 
     private static DateOnly? BaselineDate(Ledger ledger, int baseline) => ledger.Count == 0 ? null : ledger.Dates[baseline];
+
+    // Accounts closed before the charted range are zero throughout it, so they are not listed.
+    private static IEnumerable<LedgerAccount> OpenDuring(Ledger ledger, EntryRange range)
+        => ledger.Count == 0
+            ? ledger.Accounts
+            : ledger.Accounts.Where(account => !account.IsClosedOn(ledger.Dates[ledger.ChartStart(range)]));
 
     private static List<AccountAmount> Amounts(Ledger ledger, int baseline, IEnumerable<LedgerAccount> accounts)
         => [.. accounts.Select(account => new AccountAmount(

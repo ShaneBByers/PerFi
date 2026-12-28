@@ -74,7 +74,7 @@ internal static class ProgressCalculator
 
         foreach (var plan in data.Plans.Where(p => p.EffectiveDate > data.Today))
         {
-            if (accounts.TryGetValue(plan.AccountId, out var account) && account.Kind != AccountKind.Savings)
+            if (accounts.TryGetValue(plan.AccountId, out var account) && account.Kind != AccountKind.Savings && !account.IsClosedOn(plan.EffectiveDate))
             {
                 items.Add(new UpcomingItem(plan.EffectiveDate, UpcomingType.Plan, Age(plan.EffectiveDate),
                     AccountName: account.Name, Contributor: plan.ContributorType, Plan: plan));

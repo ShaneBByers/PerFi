@@ -18,6 +18,8 @@ public enum AccountKind
 
 public enum AccountGroup { Retirement, HSA, Brokerage, Assets, Debt, Checking, Savings, Other }
 
+public enum TaxTreatment { PreTax = 1, Roth = 2, HSA = 3, Taxable = 4 }
+
 public sealed record ChangeBreakdown(
     decimal You, decimal Employer, decimal Other, decimal Market, decimal NewAccounts,
     decimal Assets, decimal Debt, decimal Checking, decimal Savings, decimal OtherAccounts, decimal Net);
@@ -95,7 +97,7 @@ public sealed record PlanOverview(
 public sealed record PlanLine(
     int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor,
     AccountContributionPlanResponse? Current, AccountContributionPlanResponse? Next, decimal PerPaycheck, decimal PerYear,
-    IReadOnlyList<AccountContributionPlanResponse> Rows);
+    IReadOnlyList<AccountContributionPlanResponse> Rows, bool IsClosed);
 
 public sealed record PlanAccount(int AccountId, string Name, AccountKind Kind);
 

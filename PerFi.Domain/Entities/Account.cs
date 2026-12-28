@@ -7,6 +7,9 @@ public sealed record Account
     public AccountKind Kind { get; }
     public int InstitutionId { get; set; }
     public int DisplayOrder { get; set; }
+    public TaxTreatment? TaxTreatment { get; set; }
+    // From this date the account counts as 0. Null while the account is open.
+    public DateOnly? ClosedDate { get; set; }
     public decimal ExpectedAnnualGrowthPercentage { get; set; }
 
     public Account(string name, AccountKind kind)

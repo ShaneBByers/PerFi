@@ -5,37 +5,49 @@
 @inject IJSRuntime JS
 
 <Loader @ref="_loader" T="PlanOverview" Load="Load" Context="data">
+    @{
+        var lines = data.Lines.Where(l => _showClosed || !l.IsClosed).ToList();
+    }
+
     <section class="pf-card">
         <div class="stats">
-            <Stat Label="You / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.YouPerYear)" />
-            <Stat Label="Employer / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.EmployerPerYear)" />
-            <Stat Label="Total / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.TotalPerYear)" />
+            <Stat Label="You / year" Value="@Fmt.Money(lines.Count == 0 ? (decimal?)null : data.YouPerYear)" />
+            <Stat Label="Employer / year" Value="@Fmt.Money(lines.Count == 0 ? (decimal?)null : data.EmployerPerYear)" />
+            <Stat Label="Total / year" Value="@Fmt.Money(lines.Count == 0 ? (decimal?)null : data.TotalPerYear)" />
         </div>
     </section>
 
     <Card Title="Current elections">
-        @Head()
-        @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Savings))
-        {
-            @Row(line)
-        }
-        @if (_form is null)
-        {
-            <button type="button" @onclick="() => StartNew(data)" disabled="@(data.Accounts.Count == 0)">Add plan</button>
-        }
-        else if (_line is null)
-        {
-            @Editor(data)
-        }
+        <Side>
+            @if (data.Lines.Any(l => l.IsClosed))
+            {
+                <button type="button" @onclick="() => _showClosed = !_showClosed">@(_showClosed ? "Hide closed" : "Show closed")</button>
+            }
+        </Side>
+        <ChildContent>
+            @Head()
+            @foreach (var line in lines.Where(l => l.Kind != AccountKind.Savings))
+            {
+                @Row(line)
+            }
+            @if (_form is null)
+            {
+                <button type="button" @onclick="() => StartNew(data)" disabled="@(data.Accounts.Count == 0)">Add plan</button>
+            }
+            else if (_line is null)
+            {
+                @Editor(data)
+            }
+        </ChildContent>
     </Card>
 
-    @if (data.Lines.Any(l => l.Kind == AccountKind.Savings))
+    @if (lines.Any(l => l.Kind == AccountKind.Savings))
     {
         <section class="pf-card quiet">
             <details open="@(_line?.Kind == AccountKind.Savings)">
                 <summary>Savings · @Fmt.Money(data.SavingsPerYear) / year</summary>
                 @Head()
-                @foreach (var line in data.Lines.Where(l => l.Kind == AccountKind.Savings))
+                @foreach (var line in lines.Where(l => l.Kind == AccountKind.Savings))
                 {
                     @Row(line)
                 }
@@ -46,6 +58,7 @@
 
 @code {
     private Loader<PlanOverview> _loader = default!;
+    private bool _showClosed;
     private PlanForm? _form;
     private PlanLine? _line;
     private PlanPreview? _preview;
@@ -84,7 +97,7 @@
                         <span class="muted small">@($" · {Labels.Contributor(line.Contributor)}")</span>
                     }
                 </span>
-                <span class="num">@PlanText.Amount(line.Current)</span>
+                <span class="num">@(line.IsClosed ? "Closed" : PlanText.Amount(line.Current))</span>
                 <span class="num hide-phone">@Fmt.Money(line.PerPaycheck)<div class="small muted">paycheck</div></span>
                 <span class="num hide-phone">@Fmt.Money(line.PerYear)<div class="small muted">year</div></span>
                 <span class="num small hide-phone @(line.Next is null ? "muted" : "warn")">@(line.Next is { } next ? $"{Fmt.Date(next.EffectiveDate)} → {PlanText.Amount(next)}" : "—")</span>

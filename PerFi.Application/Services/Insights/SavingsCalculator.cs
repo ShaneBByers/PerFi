@@ -152,6 +152,7 @@ internal static class SavingsCalculator
                 var done = recorded.Count(r => r.Date > lastEntry && r.Account.Id == key.AccountId && r.Contributor == key.ContributorType);
 
                 expected.AddRange(remaining
+                    .Where(date => !accounts[key.AccountId].IsClosedOn(date))
                     .Select(date => new Item(date, Math.Round(PaySchedule.PlanAmount(rows, data.Salaries, configuration, date), 2), key.ContributorType, accounts[key.AccountId]))
                     .Where(item => item.Amount > 0)
                     .Skip(done));
@@ -258,9 +259,10 @@ internal static class SavingsCalculator
                 var current = rows.LastOrDefault(p => p.EffectiveDate <= data.Today);
                 var next = rows.FirstOrDefault(p => p.EffectiveDate > data.Today);
                 var account = order[g.Key.AccountId].account;
-                var (perPaycheck, perYear) = current is null ? (0, 0) : Amounts(data, current, data.Today);
+                var closed = account.IsClosedOn(data.Today);
+                var (perPaycheck, perYear) = current is null || closed ? (0, 0) : Amounts(data, current, data.Today);
 
-                return new PlanLine(account.Id, account.Name, account.Kind, g.Key.ContributorType, current, next, perPaycheck, perYear, rows);
+                return new PlanLine(account.Id, account.Name, account.Kind, g.Key.ContributorType, current, closed ? null : next, perPaycheck, perYear, rows, closed);
             })
             .ToList();
 
@@ -276,7 +278,7 @@ internal static class SavingsCalculator
             you + employer,
             lines.Where(l => l.Kind == AccountKind.Savings).Sum(l => l.PerYear),
             lines,
-            [.. ledger.Accounts.Select(a => new PlanAccount(a.Id, a.Name, a.Kind))]);
+            [.. ledger.Accounts.Where(a => !a.IsClosedOn(data.Today)).Select(a => new PlanAccount(a.Id, a.Name, a.Kind))]);
     }
 
     // What an unsaved row would contribute, and where it puts you against the limit.

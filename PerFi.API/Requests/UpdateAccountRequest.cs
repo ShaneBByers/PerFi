@@ -6,4 +6,6 @@ public record UpdateAccountRequest(
     string AccountName,
     int InstitutionId,
     AccountKind Kind,
-    decimal ExpectedAnnualGrowthPercentage);
+    decimal ExpectedAnnualGrowthPercentage,
+    TaxTreatment? TaxTreatment = null,
+    DateOnly? ClosedDate = null);

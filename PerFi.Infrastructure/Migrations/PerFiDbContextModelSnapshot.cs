@@ -241,6 +241,9 @@ namespace PerFi.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateOnly?>("ClosedDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("int");
 
@@ -259,11 +262,17 @@ namespace PerFi.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("TaxTreatment")
+                        .HasColumnType("int")
+                        .HasColumnName("TaxTreatmentId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InstitutionId");
 
                     b.HasIndex("Kind");
+
+                    b.HasIndex("TaxTreatment");
 
                     b.ToTable("Accounts");
                 });
@@ -561,6 +570,46 @@ namespace PerFi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.TaxTreatment>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TaxTreatments", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "PreTax"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Roth"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "HSA"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Taxable"
+                        });
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RefreshTokenEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -854,6 +903,11 @@ namespace PerFi.Infrastructure.Migrations
                         .HasForeignKey("Kind")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.TaxTreatment>", null)
+                        .WithMany()
+                        .HasForeignKey("TaxTreatment")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Institution");
                 });

@@ -54,7 +54,9 @@ internal class InstitutionRepository(
             {
                 Name = a.Name,
                 DisplayOrder = a.DisplayOrder,
-                Kind = a.Kind
+                Kind = a.Kind,
+                TaxTreatment = a.TaxTreatment,
+                ClosedDate = a.ClosedDate
             })]
         };
 

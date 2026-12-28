@@ -269,7 +269,8 @@ public sealed class ImportBackupOperation(
             foreach (var account in institution.Accounts)
             {
                 var result = await accountService.CreateAccountAsync(
-                    new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other), account.ExpectedAnnualGrowthPercentage),
+                    new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other), account.ExpectedAnnualGrowthPercentage,
+                        account.TaxTreatment is null ? null : ParseEnum(account.TaxTreatment, default(TaxTreatment)), account.ClosedDate),
                     cancellationToken);
 
                 if (result.IsFailure || result.Value is null)

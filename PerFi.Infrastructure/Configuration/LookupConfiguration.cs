@@ -10,6 +10,7 @@ internal static class LookupConfiguration
     {
         modelBuilder.Lookup<ContributionContributorType>("ContributorTypes");
         modelBuilder.Lookup<PayCycleType>("PayCycleTypes");
+        modelBuilder.Lookup<TaxTreatment>("TaxTreatments");
         modelBuilder.Lookup<AccountKind>("AccountKinds", kind => kind switch
         {
             AccountKind.Plan401k => "401k",

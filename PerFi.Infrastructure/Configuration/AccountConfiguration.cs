@@ -20,6 +20,11 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<AccountEnt
 
         entity.HasLookup<AccountEntity, AccountKind>(nameof(AccountEntity.Kind));
 
+        entity.Property(account => account.TaxTreatment)
+            .HasColumnName("TaxTreatmentId");
+
+        entity.HasLookup<AccountEntity, TaxTreatment>(nameof(AccountEntity.TaxTreatment));
+
         entity.HasOne(account => account.Institution)
             .WithMany(institution => institution.Accounts)
             .HasForeignKey(account => account.InstitutionId)

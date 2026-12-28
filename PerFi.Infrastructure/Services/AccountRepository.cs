@@ -53,6 +53,8 @@ internal class AccountRepository(
             DisplayOrder = nextDisplayOrder + 1,
             InstitutionId = institution.Id,
             Kind = account.Kind,
+            TaxTreatment = account.TaxTreatment,
+            ClosedDate = account.ClosedDate,
             ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage
         };
 
@@ -90,6 +92,8 @@ internal class AccountRepository(
 
         accountEntity.Name = account.Name;
         accountEntity.Kind = account.Kind;
+        accountEntity.TaxTreatment = account.TaxTreatment;
+        accountEntity.ClosedDate = account.ClosedDate;
         accountEntity.InstitutionId = institution.Id;
         accountEntity.ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage;
 
@@ -97,6 +101,13 @@ internal class AccountRepository(
 
         return Result.Success();
     }
+
+    // The latest entry holding a non-zero balance for the account.
+    public async Task<DateOnly?> GetLastBalanceDateAsync(int accountId, CancellationToken cancellationToken = default)
+        => await dbContext.AccountBalances
+            .Where(balance => balance.AccountId == accountId && balance.Balance != 0
+                && balance.FinanceSnapshot.UserId == currentUserService.UserId)
+            .MaxAsync(balance => (DateOnly?)balance.FinanceSnapshot.Date, cancellationToken);
 
     public async Task<Result> DeleteAccountAsync(int accountId, CancellationToken cancellationToken = default)
     {

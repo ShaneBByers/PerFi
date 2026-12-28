@@ -3,10 +3,12 @@ using PerFi.Domain.Entities.Insights;
 
 namespace PerFi.Application.Services.Insights;
 
-internal sealed record LedgerAccount(int Id, string Name, AccountKind Kind, string InstitutionName)
+internal sealed record LedgerAccount(
+    int Id, string Name, AccountKind Kind, string InstitutionName, DateOnly? ClosedDate = null, TaxTreatment? TaxTreatment = null)
 {
     public AccountGroup Group => AccountKindMap.GroupOf(Kind);
     public bool IsInvested => AccountKindMap.IsInvested(Kind);
+    public bool IsClosedOn(DateOnly date) => ClosedDate <= date;
 }
 
 // Entries in date order with a balance for every account: the last recorded one, or zero before the first.
@@ -34,7 +36,8 @@ internal sealed class Ledger
                 .ThenBy(item => item.Institution?.DisplayOrder ?? int.MaxValue)
                 .ThenBy(item => item.Account.DisplayOrder)
                 .ThenBy(item => item.Account.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(item => new LedgerAccount(item.Account.Id, item.Account.Name, item.Account.Kind, item.Institution?.Name ?? string.Empty))
+                .Select(item => new LedgerAccount(item.Account.Id, item.Account.Name, item.Account.Kind, item.Institution?.Name ?? string.Empty,
+                    item.Account.ClosedDate, item.Account.TaxTreatment))
         ];
 
         var byEntry = snapshots
@@ -55,6 +58,9 @@ internal sealed class Ledger
                     recorded.Add(index);
                     _firstEntry.TryAdd(account.Id, index);
                 }
+
+                if (account.IsClosedOn(snapshots[index].Date))
+                    carried = 0m;
 
                 balances[index] = carried;
             }
