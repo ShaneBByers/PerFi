@@ -24,8 +24,10 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-echo "Applying EF Core migrations (ASPNETCORE_ENVIRONMENT=${ENVIRONMENT})..."
+echo "Applying EF Core migrations to the remote database (ASPNETCORE_ENVIRONMENT=${ENVIRONMENT})..."
+# The Development settings point at the local database, so that is switched off here.
 ASPNETCORE_ENVIRONMENT="${ENVIRONMENT}" \
+Database__UseLocalConnection=false \
   dotnet dotnet-ef database update \
     --project "${ROOT}/PerFi.Infrastructure/PerFi.Infrastructure.csproj" \
     --startup-project "${ROOT}/PerFi.API/PerFi.API.csproj"
