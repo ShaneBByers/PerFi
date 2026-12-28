@@ -25,7 +25,8 @@ public sealed class ImportBackupOperation(
     ITransactionCategoryService transactionCategoryService,
     ITransactionService transactionService,
     IContributionService contributionService,
-    IGoalService goalService)
+    IGoalService goalService,
+    IRetirementPlanService retirementPlanService)
 {
     public async Task ExecuteAsync(string backupPath, string username, bool dryRun, CancellationToken cancellationToken = default)
     {
@@ -97,6 +98,8 @@ public sealed class ImportBackupOperation(
             || await dbContext.Transactions.AnyAsync(t => t.Account.Institution.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Contributions.AnyAsync(c => c.Account.Institution.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.UserConfigurations.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.RetirementAssumptions.AnyAsync(a => a.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.AllocationSteps.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Goals.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.SalaryProgressions.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken);
 
@@ -126,6 +129,24 @@ public sealed class ImportBackupOperation(
         await CreateContributionsAsync(document.Contributions, accountIds, cancellationToken);
 
         await RestoreGoalsAsync(document.Goals ?? [], cancellationToken);
+        await RestoreRetirementPlanAsync(document, cancellationToken);
+    }
+
+    private async Task RestoreRetirementPlanAsync(BackupDocument document, CancellationToken cancellationToken)
+    {
+        if (document.RetirementAssumptions is { } assumptions)
+        {
+            var result = await retirementPlanService.SaveAssumptionsAsync(assumptions, cancellationToken);
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to save retirement assumptions: {result.Error}");
+        }
+
+        if (document.AllocationSteps is { } steps)
+        {
+            var result = await retirementPlanService.SaveAllocationAsync(steps, cancellationToken);
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to save allocation steps: {result.Error}");
+        }
     }
 
     private async Task RestoreGoalsAsync(IReadOnlyList<BackupGoal> goals, CancellationToken cancellationToken)

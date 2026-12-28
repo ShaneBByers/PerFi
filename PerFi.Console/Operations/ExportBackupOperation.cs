@@ -20,7 +20,8 @@ public sealed class ExportBackupOperation(
     ITransactionCategoryService transactionCategoryService,
     ITransactionService transactionService,
     IContributionService contributionService,
-    IGoalService goalService)
+    IGoalService goalService,
+    IRetirementPlanRepository retirementPlans)
 {
     public async Task ExecuteAsync(string outputPath, string username, CancellationToken cancellationToken = default)
     {
@@ -73,7 +74,9 @@ public sealed class ExportBackupOperation(
             BuildContributions(contributions, accountLookup))
         {
             Goals = OmitEmpty((await goalService.GetGoalsAsync(cancellationToken))
-                .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate)))
+                .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate))),
+            RetirementAssumptions = await retirementPlans.GetAssumptionsAsync(cancellationToken),
+            AllocationSteps = OmitEmpty(await retirementPlans.GetAllocationAsync(cancellationToken))
         };
 
         Directory.CreateDirectory(Path.GetDirectoryName(resolvedPath) is { Length: > 0 } directory ? directory : ".");

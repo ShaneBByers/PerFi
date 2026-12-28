@@ -1,0 +1,66 @@
+@inject InsightsApiClient Insights
+@inject EditApiClient Edits
+@inject IToastService Toasts
+
+<Card Title="Taxes and Social Security">
+    <Loader @ref="_loader" T="RetirementSettings" Load="LoadAsync" Context="_">
+        <div class="pf-inputs">
+            <label class="input"><span class="label">Social Security per year</span><input inputmode="decimal" @bind="_amount" /></label>
+            <label class="input"><span class="label">Social Security from</span><input inputmode="numeric" @bind="_startAge" /></label>
+            <label class="input"><span class="label">Plan to age</span><input inputmode="numeric" @bind="_planTo" /></label>
+            <label class="input"><span class="label">Withdrawal rate %</span><input inputmode="decimal" @bind="_rate" /></label>
+        </div>
+        <Line Label="Tax" Value="Federal · single" />
+        <button type="button" class="primary" @onclick="SaveAsync" disabled="@_saving">Save</button>
+    </Loader>
+</Card>
+
+@code {
+    private Loader<RetirementSettings> _loader = default!;
+    private RetirementAssumptions _saved = default!;
+    private string _amount = string.Empty;
+    private string _startAge = string.Empty;
+    private string _planTo = string.Empty;
+    private string _rate = string.Empty;
+    private bool _saving;
+
+    private async Task<RetirementSettings> LoadAsync()
+    {
+        var settings = await Insights.GetAsync<RetirementSettings>("api/retirement/settings");
+        _saved = settings.Assumptions;
+        _amount = Fmt.Number(_saved.SocialSecurityAnnualAmount);
+        _startAge = _saved.SocialSecurityStartAge.ToString();
+        _planTo = _saved.PlanToAge.ToString();
+        _rate = Fmt.Number(_saved.WithdrawalRatePercentage);
+        return settings;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Fmt.TryReadAmount(_amount, out var amount) || !int.TryParse(_startAge, out var startAge)
+            || !int.TryParse(_planTo, out var planTo) || !Fmt.TryReadAmount(_rate, out var rate))
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        _saving = true;
+        var result = await Edits.PutAsync("api/retirement/assumptions", _saved with
+        {
+            SocialSecurityAnnualAmount = amount,
+            SocialSecurityStartAge = startAge,
+            PlanToAge = planTo,
+            WithdrawalRatePercentage = rate
+        });
+        _saving = false;
+
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        Toasts.ShowSuccess("Saved.");
+        await _loader.ReloadAsync();
+    }
+}

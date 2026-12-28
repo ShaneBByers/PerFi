@@ -1,5 +1,13 @@
 {
- "schemaVersion": "1.5",
+ "schemaVersion": "1.6",
+"retirementAssumptions": { "socialSecurityAnnualAmount": 24852, "socialSecurityStartAge": 62, "planToAge": 95, "withdrawalRatePercentage": 4, "stockReturnPercentage": 5, "bondReturnPercentage": 2 },
+"allocationSteps": [
+ { "age": 30, "stockPercentage": 100 },
+ { "age": 45, "stockPercentage": 90 },
+ { "age": 50, "stockPercentage": 75 },
+ { "age": 55, "stockPercentage": 60 },
+ { "age": 65, "stockPercentage": 50 }
+],
 "goals": [
  { "name": "Invested $300k", "measure": "AllInvestments", "targetAmount": 300000 },
  { "name": "Retirement $250k", "measure": "RetirementAccounts", "targetAmount": 250000, "targetDate": "2028-01-01" }

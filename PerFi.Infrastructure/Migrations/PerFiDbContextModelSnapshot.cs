@@ -277,6 +277,32 @@ namespace PerFi.Infrastructure.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.AllocationStepEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Age")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("StockPercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Age")
+                        .IsUnique();
+
+                    b.ToTable("AllocationSteps", (string)null);
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -717,6 +743,44 @@ namespace PerFi.Infrastructure.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementAssumptionsEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BondReturnPercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("PlanToAge")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SocialSecurityAnnualAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SocialSecurityStartAge")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("StockReturnPercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("WithdrawalRatePercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("RetirementAssumptions", (string)null);
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.SalaryProgressionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -983,6 +1047,15 @@ namespace PerFi.Infrastructure.Migrations
                     b.Navigation("Institution");
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.AllocationStepEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.ContributionEntity", b =>
                 {
                     b.HasOne("PerFi.Infrastructure.Entities.AccountEntity", "Account")
@@ -1034,6 +1107,15 @@ namespace PerFi.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RefreshTokenEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementAssumptionsEntity", b =>
                 {
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()

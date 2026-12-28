@@ -60,6 +60,8 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         await dbContext.TransactionCategoryGroups.ExecuteDeleteAsync(cancellationToken);
         await dbContext.SalaryProgressions.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Goals.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.RetirementAssumptions.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.AllocationSteps.ExecuteDeleteAsync(cancellationToken);
         await dbContext.UserConfigurations.ExecuteDeleteAsync(cancellationToken);
 
         System.Console.WriteLine("All financial data deleted.");

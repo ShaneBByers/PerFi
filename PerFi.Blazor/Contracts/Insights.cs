@@ -174,3 +174,11 @@ public sealed record RetirementOverview(
 public sealed record AgePoint(decimal Age, DateOnly Date, decimal Value);
 
 public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Balance);
+
+public sealed record RetirementAssumptions(
+    decimal SocialSecurityAnnualAmount, int SocialSecurityStartAge, int PlanToAge, decimal WithdrawalRatePercentage,
+    decimal StockReturnPercentage, decimal BondReturnPercentage);
+
+public sealed record AllocationStep(int Age, decimal StockPercentage);
+
+public sealed record RetirementSettings(RetirementAssumptions Assumptions, IReadOnlyList<AllocationStep> Allocation);

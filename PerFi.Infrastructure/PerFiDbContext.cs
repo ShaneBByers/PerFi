@@ -21,6 +21,8 @@ public class PerFiDbContext(DbContextOptions<PerFiDbContext> options)
     public DbSet<AccountContributionPlanEntity> AccountContributionPlans { get; set; }
     public DbSet<RefreshTokenEntity> RefreshTokens { get; set; }
     public DbSet<GoalEntity> Goals { get; set; }
+    public DbSet<RetirementAssumptionsEntity> RetirementAssumptions { get; set; }
+    public DbSet<AllocationStepEntity> AllocationSteps { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
