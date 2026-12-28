@@ -12,6 +12,5 @@ internal static class AccountResponses
             new InstitutionIdentityResponse(account.InstitutionId, institutionName),
             account.Kind,
             account.TaxTreatment,
-            account.ClosedDate,
-            account.ExpectedAnnualGrowthPercentage);
+            account.ClosedDate);
 }

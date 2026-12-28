@@ -12,9 +12,6 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<AccountEnt
         entity.Property(account => account.Name)
             .HasMaxLength(200);
 
-        entity.Property(account => account.ExpectedAnnualGrowthPercentage)
-            .HasColumnType("decimal(18,4)");
-
         entity.Property(account => account.Kind)
             .HasColumnName("AccountKindId");
 

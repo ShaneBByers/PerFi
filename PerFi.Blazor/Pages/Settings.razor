@@ -158,7 +158,6 @@
                                         <th class="order-column"><span class="visually-hidden">Reorder</span></th>
                                         <th>Name</th>
                                         <th>Kind</th>
-                                        <th>Growth %</th>
                                         <th>Tax</th>
                                         <th>Source <span class="pf-badge plan">Planned</span></th>
                                         <th class="text-end">Actions</th>
@@ -173,7 +172,7 @@
                                             <td class="order-column">
                                                 <OrderStepper OnMoveUp="() => MoveInstitutionAsync(institution.Id, -1)" OnMoveDown="() => MoveInstitutionAsync(institution.Id, 1)" />
                                             </td>
-                                            <td colspan="5">
+                                            <td colspan="4">
                                                 <button class="btn btn-sm btn-link expand-toggle" type="button" aria-label="@(isExpanded ? "Collapse institution" : "Expand institution")" @onclick="() => ToggleInstitutionExpanded(institution.Id)">
                                                     <span class="expand-caret @(isExpanded ? "expanded" : null)">&#9656;</span>
                                                 </button>
@@ -195,7 +194,7 @@
                                             {
                                                 <tr class="type-row">
                                                     <td></td>
-                                                    <td colspan="6" class="row-subtext">No accounts at this institution yet.</td>
+                                                    <td colspan="5" class="row-subtext">No accounts at this institution yet.</td>
                                                 </tr>
                                             }
                                             @foreach (var account in institutionAccounts)
@@ -212,7 +211,6 @@
                                                         }
                                                     </td>
                                                     <td>@Labels.Kind(account.Kind)</td>
-                                                    <td>@account.ExpectedAnnualGrowthPercentage.ToString("0.####")%</td>
                                                     <td>@Labels.Tax(account.TaxTreatment)</td>
                                                     <td>—</td>
                                                     <td class="text-end">
@@ -387,10 +385,6 @@
                         @TaxOptions
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="accountGrowth">Expected Annual Growth %</label>
-                    <InputNumber id="accountGrowth" class="form-control" @bind-Value="createAccountModel.ExpectedAnnualGrowthPercentage" />
-                </div>
                 <div class="col-12 d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Save Account</button>
                     <button class="btn btn-outline-secondary" type="button" @onclick="CloseAccountModal">Cancel</button>
@@ -435,10 +429,6 @@
                 <div class="col-md-6">
                     <label class="form-label" for="editAccountClosed">Closed</label>
                     <input type="date" id="editAccountClosed" class="form-control" @bind="editAccountModel.ClosedDate" />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="editAccountGrowth">Expected Annual Growth %</label>
-                    <InputNumber id="editAccountGrowth" class="form-control" @bind-Value="editAccountModel.ExpectedAnnualGrowthPercentage" />
                 </div>
                 <div class="col-12 d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Save Changes</button>
@@ -912,7 +902,6 @@
         createAccountModel.InstitutionId = institutionId;
         createAccountModel.Kind = AccountKind.Checking;
         createAccountModel.TaxTreatment = null;
-        createAccountModel.ExpectedAnnualGrowthPercentage = 0;
         isCreatingAccount = true;
     }
 
@@ -927,7 +916,7 @@
         isSubmitting = true;
 
         var result = await AccountsApiClient.CreateAsync(new CreateAccountRequest(createAccountModel.AccountName, createAccountModel.InstitutionId,
-            createAccountModel.Kind, createAccountModel.ExpectedAnnualGrowthPercentage, createAccountModel.TaxTreatment, ClosedDate: null));
+            createAccountModel.Kind, createAccountModel.TaxTreatment, ClosedDate: null));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -949,7 +938,7 @@
         isSubmitting = true;
 
         var result = await AccountsApiClient.UpdateAsync(editAccountModel.Id, new UpdateAccountRequest(editAccountModel.AccountName, editAccountModel.InstitutionId,
-            editAccountModel.Kind, editAccountModel.ExpectedAnnualGrowthPercentage, editAccountModel.TaxTreatment, editAccountModel.ClosedDate));
+            editAccountModel.Kind, editAccountModel.TaxTreatment, editAccountModel.ClosedDate));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -972,8 +961,7 @@
             InstitutionId = account.Institution.Id,
             Kind = account.Kind,
             TaxTreatment = account.TaxTreatment,
-            ClosedDate = account.ClosedDate,
-            ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage
+            ClosedDate = account.ClosedDate
         };
     }
 
@@ -1264,7 +1252,6 @@
         public int InstitutionId { get; set; }
         public AccountKind Kind { get; set; }
         public TaxTreatment? TaxTreatment { get; set; }
-        public decimal ExpectedAnnualGrowthPercentage { get; set; }
     }
 
     private sealed class EditAccountModel
@@ -1275,7 +1262,6 @@
         public AccountKind Kind { get; set; }
         public TaxTreatment? TaxTreatment { get; set; }
         public DateOnly? ClosedDate { get; set; }
-        public decimal ExpectedAnnualGrowthPercentage { get; set; }
     }
 
     private sealed class CreateTransactionCategoryGroupModel

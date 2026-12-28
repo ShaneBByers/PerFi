@@ -11,7 +11,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithMissingName_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("   ", 1, AccountKind.Checking, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("   ", 1, AccountKind.Checking);
 
         Assert.True(errors.ContainsKey("accountName"));
     }
@@ -19,7 +19,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithNonPositiveInstitutionId_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 0, AccountKind.Checking, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 0, AccountKind.Checking);
 
         Assert.True(errors.ContainsKey("institutionId"));
     }
@@ -27,7 +27,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithUndefinedKind_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, (AccountKind)99, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, (AccountKind)99);
 
         Assert.True(errors.ContainsKey("kind"));
     }
@@ -35,7 +35,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithValidInput_ReturnsNoErrors()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, AccountKind.Checking, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, AccountKind.Checking);
 
         Assert.Empty(errors);
     }
@@ -43,7 +43,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateUpdateAccountRequest_WithMissingName_ReturnsError()
     {
-        var errors = RequestValidator.ValidateUpdateAccountRequest(null, 1, AccountKind.Checking, 0m);
+        var errors = RequestValidator.ValidateUpdateAccountRequest(null, 1, AccountKind.Checking);
 
         Assert.True(errors.ContainsKey("accountName"));
     }

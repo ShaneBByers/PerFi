@@ -7,6 +7,5 @@ public record UpdateAccountCommand(
     string AccountName,
     int InstitutionId,
     AccountKind Kind,
-    decimal ExpectedAnnualGrowthPercentage,
     TaxTreatment? TaxTreatment = null,
     DateOnly? ClosedDate = null);

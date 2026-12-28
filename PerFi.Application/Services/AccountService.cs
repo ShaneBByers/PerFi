@@ -31,8 +31,7 @@ internal class AccountService(
             var account = new Account(command.AccountName, command.Kind)
             {
                 TaxTreatment = command.TaxTreatment,
-                ClosedDate = command.ClosedDate,
-                ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
+                ClosedDate = command.ClosedDate
             };
             var result = await accountRepository.AddAccountAsync(account, command.InstitutionId, cancellationToken);
 
@@ -71,8 +70,7 @@ internal class AccountService(
             var account = new Account(command.AccountId, command.AccountName, command.Kind)
             {
                 TaxTreatment = command.TaxTreatment,
-                ClosedDate = command.ClosedDate,
-                ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
+                ClosedDate = command.ClosedDate
             };
             return await accountRepository.UpdateAccountAsync(account, command.InstitutionId, cancellationToken);
         }

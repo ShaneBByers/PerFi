@@ -26,7 +26,8 @@ public sealed class ImportBackupOperation(
     ITransactionService transactionService,
     IContributionService contributionService,
     IGoalService goalService,
-    IRetirementPlanService retirementPlanService)
+    IRetirementPlanService retirementPlanService,
+    IRetirementService retirementService)
 {
     public async Task ExecuteAsync(string backupPath, string username, bool dryRun, CancellationToken cancellationToken = default)
     {
@@ -100,6 +101,7 @@ public sealed class ImportBackupOperation(
             || await dbContext.UserConfigurations.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.RetirementAssumptions.AnyAsync(a => a.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.AllocationSteps.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.RetirementExtraExpenses.AnyAsync(e => e.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Goals.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.SalaryProgressions.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken);
 
@@ -130,6 +132,33 @@ public sealed class ImportBackupOperation(
 
         await RestoreGoalsAsync(document.Goals ?? [], cancellationToken);
         await RestoreRetirementPlanAsync(document, cancellationToken);
+        await RestoreBudgetAsync(document, categoryIds, cancellationToken);
+    }
+
+    private async Task RestoreBudgetAsync(
+        BackupDocument document,
+        IReadOnlyDictionary<string, int> categoryIds,
+        CancellationToken cancellationToken)
+    {
+        foreach (var budget in document.CategoryBudgets ?? [])
+        {
+            var result = await retirementService.SaveCategoryBudgetAsync(
+                new CategoryBudget(categoryIds[NormalizeKey(budget.Category)], budget.YearlyAmount, budget.StartAge, budget.EndAge),
+                cancellationToken);
+
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to save the budget for category '{budget.Category}': {result.Error}");
+        }
+
+        foreach (var expense in document.ExtraExpenses ?? [])
+        {
+            var result = await retirementService.AddExtraExpenseAsync(
+                new ExtraExpense(0, expense.Name, expense.YearlyAmount, expense.StartAge, expense.EndAge),
+                cancellationToken);
+
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to add extra expense '{expense.Name}': {result.Error}");
+        }
     }
 
     private async Task RestoreRetirementPlanAsync(BackupDocument document, CancellationToken cancellationToken)
@@ -309,7 +338,7 @@ public sealed class ImportBackupOperation(
             foreach (var account in institution.Accounts)
             {
                 var result = await accountService.CreateAccountAsync(
-                    new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other), account.ExpectedAnnualGrowthPercentage,
+                    new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other),
                         account.TaxTreatment is null ? null : ParseEnum(account.TaxTreatment, default(TaxTreatment)), account.ClosedDate),
                     cancellationToken);
 

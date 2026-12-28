@@ -56,6 +56,8 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         await dbContext.Contributions.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Accounts.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Institutions.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.RetirementExtraExpenses.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.RetirementCategoryBudgets.ExecuteDeleteAsync(cancellationToken);
         await dbContext.TransactionCategories.ExecuteDeleteAsync(cancellationToken);
         await dbContext.TransactionCategoryGroups.ExecuteDeleteAsync(cancellationToken);
         await dbContext.SalaryProgressions.ExecuteDeleteAsync(cancellationToken);

@@ -21,7 +21,8 @@ public sealed class ExportBackupOperation(
     ITransactionService transactionService,
     IContributionService contributionService,
     IGoalService goalService,
-    IRetirementPlanRepository retirementPlans)
+    IRetirementPlanRepository retirementPlans,
+    IRetirementBudgetRepository retirementBudgets)
 {
     public async Task ExecuteAsync(string outputPath, string username, CancellationToken cancellationToken = default)
     {
@@ -76,7 +77,10 @@ public sealed class ExportBackupOperation(
             Goals = OmitEmpty((await goalService.GetGoalsAsync(cancellationToken))
                 .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate))),
             RetirementAssumptions = await retirementPlans.GetAssumptionsAsync(cancellationToken),
-            AllocationSteps = OmitEmpty(await retirementPlans.GetAllocationAsync(cancellationToken))
+            AllocationSteps = OmitEmpty(await retirementPlans.GetAllocationAsync(cancellationToken)),
+            CategoryBudgets = OmitEmpty(BuildCategoryBudgets(await retirementBudgets.GetCategoryBudgetsAsync(cancellationToken), categories)),
+            ExtraExpenses = OmitEmpty((await retirementBudgets.GetExtraExpensesAsync(cancellationToken))
+                .Select(expense => new BackupExtraExpense(expense.Name, expense.YearlyAmount, expense.StartAge, expense.EndAge)))
         };
 
         Directory.CreateDirectory(Path.GetDirectoryName(resolvedPath) is { Length: > 0 } directory ? directory : ".");
@@ -120,6 +124,19 @@ public sealed class ExportBackupOperation(
         return list.Count == 0 ? null : list;
     }
 
+    private static IEnumerable<BackupCategoryBudget> BuildCategoryBudgets(
+        IReadOnlyList<CategoryBudget> budgets,
+        IReadOnlyList<TransactionCategory> categories)
+    {
+        var categoriesById = categories.ToDictionary(category => category.Id);
+
+        return budgets.Select(budget =>
+        {
+            var category = categoriesById[budget.TransactionCategoryId];
+            return new BackupCategoryBudget(category.Group.Name, category.Name, budget.YearlyAmount, budget.StartAge, budget.EndAge);
+        });
+    }
+
     private static BackupUserConfiguration? BuildUserConfiguration(UserConfiguration? userConfiguration)
         => userConfiguration is null
             ? null
@@ -146,7 +163,6 @@ public sealed class ExportBackupOperation(
                 account.Name,
                 account.DisplayOrder,
                 account.Kind.ToString(),
-                account.ExpectedAnnualGrowthPercentage,
                 BuildAccountContributionPlans(contributionPlansByAccountId[account.Id]),
                 account.TaxTreatment?.ToString(),
                 account.ClosedDate))]))];

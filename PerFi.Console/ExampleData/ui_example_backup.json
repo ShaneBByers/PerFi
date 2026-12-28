@@ -1,5 +1,11 @@
 {
- "schemaVersion": "1.6",
+ "schemaVersion": "1.8",
+"categoryBudgets": [
+ { "categoryGroup": "Home", "category": "Mortgage", "yearlyAmount": 0 }
+],
+"extraExpenses": [
+ { "name": "Health insurance", "yearlyAmount": 9600, "endAge": 65 }
+],
 "retirementAssumptions": { "socialSecurityAnnualAmount": 24852, "socialSecurityStartAge": 62, "planToAge": 95, "withdrawalRatePercentage": 4, "stockReturnPercentage": 5, "bondReturnPercentage": 2 },
 "allocationSteps": [
  { "age": 30, "stockPercentage": 100 },

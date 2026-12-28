@@ -247,9 +247,6 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("ExpectedAnnualGrowthPercentage")
-                        .HasColumnType("decimal(18,4)");
-
                     b.Property<int>("InstitutionId")
                         .HasColumnType("int");
 
@@ -781,6 +778,67 @@ namespace PerFi.Infrastructure.Migrations
                     b.ToTable("RetirementAssumptions", (string)null);
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementCategoryBudgetEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("EndAge")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StartAge")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TransactionCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("YearlyAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionCategoryId")
+                        .IsUnique();
+
+                    b.ToTable("RetirementCategoryBudgets", (string)null);
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementExtraExpenseEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("EndAge")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("StartAge")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("YearlyAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RetirementExtraExpenses", (string)null);
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.SalaryProgressionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1116,6 +1174,26 @@ namespace PerFi.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementAssumptionsEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementCategoryBudgetEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.TransactionCategoryEntity", "TransactionCategory")
+                        .WithMany()
+                        .HasForeignKey("TransactionCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TransactionCategory");
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementExtraExpenseEntity", b =>
                 {
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()

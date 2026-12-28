@@ -99,8 +99,8 @@ public class InsightsApiTests(PerFiApiFactory factory) : IClassFixture<PerFiApiF
     private static async Task<int> SeedAsync(HttpClient client)
     {
         var institution = await CreateAsync(client, "/api/institutions", new CreateInstitutionRequest("Test Bank"));
-        var k401 = await CreateAsync(client, "/api/accounts", new CreateAccountRequest("401k", institution, AccountKind.Plan401k, 7m));
-        var checking = await CreateAsync(client, "/api/accounts", new CreateAccountRequest("Checking", institution, AccountKind.Checking, 0m));
+        var k401 = await CreateAsync(client, "/api/accounts", new CreateAccountRequest("401k", institution, AccountKind.Plan401k));
+        var checking = await CreateAsync(client, "/api/accounts", new CreateAccountRequest("Checking", institution, AccountKind.Checking));
 
         await CreateAsync(client, "/api/snapshots", new CreateFinanceSnapshotRequest(
             new DateOnly(2024, 1, 5), new Dictionary<int, decimal> { [k401] = 9_000m, [checking] = 1_000m }));

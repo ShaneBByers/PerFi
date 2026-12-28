@@ -45,11 +45,11 @@ public class AccountsController(
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateAccountRequest request)
     {
-        var validationErrors = RequestValidator.ValidateCreateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage, request.TaxTreatment);
+        var validationErrors = RequestValidator.ValidateCreateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment);
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage, request.TaxTreatment, request.ClosedDate);
+        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate);
         var result = await accountService.CreateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)
@@ -66,11 +66,11 @@ public class AccountsController(
     [HttpPut("{id}")]
     public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateAccountRequest request)
     {
-        var validationErrors = RequestValidator.ValidateUpdateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage, request.TaxTreatment);
+        var validationErrors = RequestValidator.ValidateUpdateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment);
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage, request.TaxTreatment, request.ClosedDate);
+        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate);
         var result = await accountService.UpdateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)

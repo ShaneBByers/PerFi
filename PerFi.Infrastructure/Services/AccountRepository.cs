@@ -54,8 +54,7 @@ internal class AccountRepository(
             InstitutionId = institution.Id,
             Kind = account.Kind,
             TaxTreatment = account.TaxTreatment,
-            ClosedDate = account.ClosedDate,
-            ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage
+            ClosedDate = account.ClosedDate
         };
 
         // Add directly rather than via institution.Accounts, which isn't loaded when the institution query above doesn't Include it.
@@ -95,7 +94,6 @@ internal class AccountRepository(
         accountEntity.TaxTreatment = account.TaxTreatment;
         accountEntity.ClosedDate = account.ClosedDate;
         accountEntity.InstitutionId = institution.Id;
-        accountEntity.ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage;
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

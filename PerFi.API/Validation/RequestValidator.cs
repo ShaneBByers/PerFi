@@ -69,14 +69,14 @@ public static class RequestValidator
         return errors;
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment = null)
+    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, AccountKind kind, TaxTreatment? taxTreatment = null)
     {
-        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage, taxTreatment);
+        return ValidateAccountFields(accountName, institutionId, kind, taxTreatment);
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment = null)
+    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, AccountKind kind, TaxTreatment? taxTreatment = null)
     {
-        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage, taxTreatment);
+        return ValidateAccountFields(accountName, institutionId, kind, taxTreatment);
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateCreateInstitutionRequest(string? institutionName)
@@ -220,7 +220,7 @@ public static class RequestValidator
         return errors;
     }
 
-    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage, TaxTreatment? taxTreatment)
+    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, AccountKind kind, TaxTreatment? taxTreatment)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -235,9 +235,6 @@ public static class RequestValidator
 
         if (!Enum.IsDefined(kind))
             errors[nameof(kind)] = ["Account kind is not valid."];
-
-        if (expectedAnnualGrowthPercentage is < -50 or > 100)
-            errors[nameof(expectedAnnualGrowthPercentage)] = ["Expected annual growth percentage must be between -50 and 100."];
 
         return errors;
     }
@@ -254,6 +251,26 @@ public static class RequestValidator
 
         if (request.TargetAmount <= 0)
             errors[nameof(request.TargetAmount)] = ["Target amount must be greater than zero."];
+
+        return errors;
+    }
+
+    public static IReadOnlyDictionary<string, string[]> ValidateWhatIf(Application.Services.Retirement.WhatIf request)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (request.RetireAge is < 30 or > 90)
+            errors[nameof(request.RetireAge)] = ["Retire age must be from 30 to 90."];
+        if (request.StopAge is < 0 or > 90)
+            errors[nameof(request.StopAge)] = ["Stop age must be from 0 to 90."];
+        if (request.MonthlyAmount is < 0 or > 1_000_000)
+            errors[nameof(request.MonthlyAmount)] = ["Monthly amount must be from 0 to 1,000,000."];
+        if (request.Spending is < 0 or > 10_000_000)
+            errors[nameof(request.Spending)] = ["Spending must be from 0 to 10,000,000."];
+        if (request.StockReturn is < -10 or > 30)
+            errors[nameof(request.StockReturn)] = ["Stock return must be from -10% to 30%."];
+        if (request.BondReturn is < -10 or > 30)
+            errors[nameof(request.BondReturn)] = ["Bond return must be from -10% to 30%."];
 
         return errors;
     }

@@ -78,7 +78,7 @@ public sealed class AccountsControllerTests
     {
         var controller = CreateController(new RecordingAccountService(), new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("   ", 1, AccountKind.Checking, 0m));
+        var result = await controller.Create(new CreateAccountRequest("   ", 1, AccountKind.Checking));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -89,7 +89,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { CreateResult = Result<Account>.Failure("nope") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
+        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -100,7 +100,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { CreateResult = Result<Account>.Success(new Account(5, "Checking", AccountKind.Checking, 1)) };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
+        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking));
 
         var created = Assert.IsType<CreatedAtActionResult>(result);
         Assert.Equal(nameof(AccountsController.Get), created.ActionName);
@@ -111,7 +111,7 @@ public sealed class AccountsControllerTests
     {
         var controller = CreateController(new RecordingAccountService(), new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("   ", 1, AccountKind.Checking, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("   ", 1, AccountKind.Checking));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -122,7 +122,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Failure("Account with ID '1' not found.") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking));
 
         Assert.IsType<NotFoundObjectResult>(result);
     }
@@ -133,7 +133,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Failure("Account name is required.") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -144,7 +144,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Success() };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking));
 
         Assert.IsType<NoContentResult>(result);
     }

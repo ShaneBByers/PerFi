@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PerFi.Application.Interfaces;
 using PerFi.Application.Services;
 using PerFi.Application.Services.Insights;
+using PerFi.Application.Services.Retirement;
 
 namespace PerFi.Application.Extensions;
 
@@ -22,7 +23,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAccountContributionPlanService, AccountContributionPlanService>();
         services.AddScoped<IUserConfigurationService, UserConfigurationService>();
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<INetWorthProjectionService, NetWorthProjectionService>();
         services.AddScoped<FinanceDataLoader>();
         services.AddScoped<IUpdateFormService, UpdateFormService>();
         services.AddScoped<INetWorthService, NetWorthService>();
