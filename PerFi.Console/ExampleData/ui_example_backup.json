@@ -115,7 +115,7 @@
      "name": "401k Traditional",
      "displayOrderInGroup": 0,
      "kind": "Plan401k",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "PreTax",
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -171,7 +171,7 @@
      "name": "401k Roth",
      "displayOrderInGroup": 1,
      "kind": "Plan401k",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "Roth",
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -209,7 +209,7 @@
      "name": "Traditional IRA",
      "displayOrderInGroup": 0,
      "kind": "IRA",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "PreTax",
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -241,14 +241,14 @@
      "name": "Roth IRA",
      "displayOrderInGroup": 1,
      "kind": "IRA",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "Roth",
      "contributionPlans": []
     },
     {
      "name": "Brokerage",
      "displayOrderInGroup": 2,
      "kind": "Brokerage",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "Taxable",
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -274,7 +274,7 @@
      "name": "HSA",
      "displayOrderInGroup": 0,
      "kind": "HSA",
-     "expectedAnnualGrowthPercentage": 7,
+     "taxTreatment": "HSA",
      "contributionPlans": [
       {
        "contributorType": "Self",
