@@ -38,6 +38,10 @@ internal static class UpdateFormCalculator
             ? PaySchedule.PayDates(data.Configuration, previousDate.Value.AddDays(1), date)
             : [date];
 
+        // A bonus is never copied, and its contributions don't stand in for a payday.
+        var bonusIds = data.Paychecks.Where(p => p.Type == PaycheckType.Bonus).Select(p => p.Id).ToHashSet();
+        bool FromBonus(Contribution c) => c.PaycheckId is { } id && bonusIds.Contains(id);
+
         var plans = data.Plans
             .Where(plan => accounts.ContainsKey(plan.AccountId))
             .GroupBy(plan => (plan.AccountId, plan.ContributorType))
@@ -48,6 +52,7 @@ internal static class UpdateFormCalculator
                 ? Math.Round(PaySchedule.PlanAmount(rows, data.Salaries, data.Configuration, payDate), 2)
                 : null;
 
+        var fromPaycheck = FromPaycheckRule(data);
         var drafts = new List<(Source Item, DateOnly Date)>();
 
         if (source == DraftSource.Plan)
@@ -63,7 +68,7 @@ internal static class UpdateFormCalculator
         }
         else
         {
-            var last = LastContributions(data, ledger, previous, after).Where(item => accounts.ContainsKey(item.AccountId)).ToList();
+            var last = LastContributions(data, ledger, previous, after, FromBonus).Where(item => accounts.ContainsKey(item.AccountId)).ToList();
             foreach (var payDate in payDates)
                 drafts.AddRange(last.Select(item => (item, payDate)));
         }
@@ -74,7 +79,7 @@ internal static class UpdateFormCalculator
             .SelectMany(group =>
             {
                 // Whatever is already recorded covers the earliest paydays.
-                var done = recorded.Count(c => c.AccountId == group.Key.AccountId && c.Contributor == group.Key.Contributor);
+                var done = recorded.Count(c => c.AccountId == group.Key.AccountId && c.Contributor == group.Key.Contributor && !FromBonus(c));
                 return group.OrderBy(item => item.Date).Skip(done);
             })
             .OrderBy(item => item.Date)
@@ -85,7 +90,8 @@ internal static class UpdateFormCalculator
                 var account = accounts[item.Item.AccountId];
                 var plan = PlanAmount((account.Id, item.Item.Contributor), item.Date);
                 return new DraftContribution(account.Id, account.Name, account.Kind, item.Item.Contributor, item.Date, item.Item.Amount,
-                    plan is not null && Math.Abs(plan.Value - item.Item.Amount) >= 1 ? plan : null);
+                    plan is not null && Math.Abs(plan.Value - item.Item.Amount) >= 1 ? plan : null,
+                    fromPaycheck(account, item.Item.Contributor));
             })
             .ToList();
 
@@ -96,14 +102,54 @@ internal static class UpdateFormCalculator
             Institutions(data, ledger, date, previous, existingId is null ? -1 : existing),
             draft,
             [.. recorded.Select(c => new ContributionEntry(c.Id, c.Date, c.Amount, c.Contributor, c.AccountId,
-                accounts[c.AccountId].Name, accounts[c.AccountId].Kind))]);
+                accounts[c.AccountId].Name, accounts[c.AccountId].Kind))],
+            DraftPaychecks(data, payDates),
+            [.. data.Paychecks
+                .Where(p => p.PayDate > after && p.PayDate <= date)
+                .Select(p => new RecordedPaycheck(p.Id, p.PayDate, p.Type, p.GrossAmount))]);
+    }
+
+    // Whether a contribution is part of a paycheck: as it was on the last one, or, for one
+    // never recorded, when it goes to a 401k or HSA or comes from your employer.
+    private static Func<LedgerAccount, ContributionContributorType, bool> FromPaycheckRule(FinanceData data)
+    {
+        var last = data.Paychecks.Where(p => p.Type == PaycheckType.Regular).MaxBy(p => p.PayDate);
+        var linked = data.Contributions
+            .Where(c => last is not null && c.PaycheckId == last.Id)
+            .Select(c => (c.AccountId, c.Contributor))
+            .ToHashSet();
+        var recorded = data.Contributions.Select(c => (c.AccountId, c.Contributor)).ToHashSet();
+
+        return (account, contributor) => linked.Contains((account.Id, contributor))
+            || ((last is null || !recorded.Contains((account.Id, contributor)))
+                && (contributor == ContributionContributorType.Employer || PaycheckCalculator.IsPayroll(account.Kind, contributor)));
+    }
+
+    // One paycheck per payday that has none recorded, copied from the last regular one before it.
+    private static List<DraftPaycheck> DraftPaychecks(FinanceData data, IReadOnlyList<DateOnly> payDates)
+    {
+        if (data.Configuration is null)
+            return [];
+
+        var recorded = PaySchedule.RecordedGross(data.Paychecks, payDates, data.Configuration);
+
+        return [.. payDates
+            .Where(payDate => !recorded.ContainsKey(payDate))
+            .Select(payDate =>
+            {
+                var last = data.Paychecks
+                    .Where(p => p.Type == PaycheckType.Regular && p.PayDate < payDate)
+                    .MaxBy(p => p.PayDate);
+                return new DraftPaycheck(payDate, last?.GrossAmount, last?.Deductions ?? []);
+            })];
     }
 
     // The latest amount per account and contributor in the previous entry's period,
     // or else everything on the latest earlier contribution date.
-    private static IEnumerable<Source> LastContributions(FinanceData data, Ledger ledger, int previous, DateOnly through)
+    private static IEnumerable<Source> LastContributions(
+        FinanceData data, Ledger ledger, int previous, DateOnly through, Func<Contribution, bool> exclude)
     {
-        var earlier = data.Contributions.Where(c => c.Date <= through).ToList();
+        var earlier = data.Contributions.Where(c => c.Date <= through && !exclude(c)).ToList();
         var period = previous > 0
             ? earlier.Where(c => c.Date > ledger.Dates[previous - 1]).ToList()
             : [];

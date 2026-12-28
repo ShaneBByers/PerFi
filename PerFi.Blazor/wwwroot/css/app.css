@@ -273,6 +273,7 @@ code {
 .pf-table td.left { text-align: left; white-space: normal; }
 .pf-table td.bar { width: 30%; }
 .pf-table .indent { padding-left: 1.5rem; }
+.pf-card div.indent { padding-left: 1.5rem; }
 .table-wrap { overflow-x: auto; }
 .table-wrap.scroll-y { max-height: 26rem; overflow-y: auto; }
 .pf-table.history td, .pf-table.history th { white-space: nowrap; }
@@ -291,6 +292,7 @@ code {
 .pf-tip[hidden] { display: none; }
 
 .quiet summary, details summary { cursor: pointer; min-height: 32px; }
+.paycheck { display: grid; gap: .5rem; padding-bottom: .5rem; border-bottom: 1px solid var(--border); }
 .footnote { padding: 0 .25rem; }
 
 .versus { position: relative; height: 14px; background: var(--surface-2); border-radius: 4px; cursor: help; }

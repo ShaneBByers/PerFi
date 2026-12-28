@@ -5,6 +5,7 @@
 @inject InsightsApiClient Insights
 @inject ISnapshotsApiClient Snapshots
 @inject IContributionsApiClient Contributions
+@inject EditApiClient Edits
 @inject IToastService Toasts
 @inject NavigationManager Navigation
 
@@ -69,19 +70,19 @@ else
 
         <div class="stack">
             <Card Title="Contributions">
-                <Side><b>@Fmt.Money(RowTotal(savings: false))</b></Side>
+                <Side><b>@Fmt.Money(_rows.Where(r => r.On && r.Kind != AccountKind.Savings).Sum(RowAmount))</b></Side>
                 <ChildContent>
                     <Segmented Label="Fill from" Value="@_source" ValueChanged="ChangeSourceAsync"
                                Options="@([("last", _form.PreviousDate is { } last ? $"Copy {Fmt.Date(last)}" : "Copy last"), ("plan", "From plan")])" />
-                    @foreach (var row in _rows.Where(r => r.Kind != AccountKind.Savings))
+                    @foreach (var row in _rows.Where(r => r.Paycheck is null && r.Kind != AccountKind.Savings))
                     {
                         @ContributionRow(row)
                     }
-                    @if (_rows.Any(r => r.Kind == AccountKind.Savings))
+                    @if (_rows.Any(r => r.Paycheck is null && r.Kind == AccountKind.Savings))
                     {
                         <details class="quiet">
-                            <summary>Savings @Fmt.Money(RowTotal(savings: true))</summary>
-                            @foreach (var row in _rows.Where(r => r.Kind == AccountKind.Savings))
+                            <summary>Savings @Fmt.Money(_rows.Where(r => r.Paycheck is null && r.On && r.Kind == AccountKind.Savings).Sum(RowAmount))</summary>
+                            @foreach (var row in _rows.Where(r => r.Paycheck is null && r.Kind == AccountKind.Savings))
                             {
                                 @ContributionRow(row)
                             }
@@ -130,12 +131,25 @@ else
                     }
                 </ChildContent>
             </Card>
-            <Card Title="Paycheck" Planned="true" />
+            <Card Title="Paycheck">
+                @foreach (var paycheck in _form.RecordedPaychecks)
+                {
+                    <Line Label="@($"{Labels.Paycheck(paycheck.Type)} · {Fmt.Date(paycheck.PayDate)}")" Value="@Fmt.Money(paycheck.GrossAmount)" />
+                }
+                @foreach (var pay in _pays)
+                {
+                    @PaycheckBlock(pay)
+                }
+                <div class="pf-row wrap">
+                    <button type="button" @onclick="() => AddPaycheck(PaycheckType.Regular)" disabled="@_saving">Add paycheck</button>
+                    <button type="button" @onclick="() => AddPaycheck(PaycheckType.Bonus)" disabled="@_saving">Add bonus</button>
+                </div>
+            </Card>
         </div>
     </div>
 
     var waiting = Accounts.Count(a => Entered(a) is null);
-    var badRows = _rows.Count(r => r.On && !r.Saved && !Fmt.TryReadAmount(r.Amount, out _));
+    var badRows = _rows.Count(r => r.On && !r.Saved && !Fmt.TryReadAmount(r.Amount, out _)) + _pays.Count(Unreadable);
     var totals = Totals();
 
     <div class="savebar">
@@ -162,9 +176,21 @@ else
         public required string Name { get; init; }
         public required AccountKind Kind { get; init; }
         public required ContributionContributorType Contributor { get; init; }
-        public required DateOnly Date { get; init; }
+        public required DateOnly Date { get; set; }
         public required string Amount { get; set; }
         public decimal? PlanAmount { get; init; }
+        public bool On { get; set; } = true;
+        public bool Saved { get; set; }
+        // The paycheck this is taken from or paid with; null for anything else.
+        public Pay? Paycheck { get; set; }
+    }
+
+    private sealed class Pay
+    {
+        public required PaycheckType Type { get; init; }
+        public required DateOnly Date { get; set; }
+        public string Gross { get; set; } = string.Empty;
+        public Dictionary<DeductionType, string> Deductions { get; } = [];
         public bool On { get; set; } = true;
         public bool Saved { get; set; }
     }
@@ -184,6 +210,7 @@ else
     private string _source = "last";
     private readonly Dictionary<int, string> _balances = [];
     private List<Row> _rows = [];
+    private List<Pay> _pays = [];
     private NewRow? _adding;
     private bool _failed;
     private bool _saving;
@@ -212,6 +239,19 @@ else
             _failed = false;
             _attempted = false;
             _date = form.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            _pays = [.. form.Paychecks.Select(p =>
+            {
+                var pay = new Pay
+                {
+                    Type = PaycheckType.Regular,
+                    Date = p.PayDate,
+                    Gross = p.GrossAmount is { } gross ? Fmt.Number(gross) : string.Empty,
+                    On = form.ExistingEntryId is null
+                };
+                foreach (var deduction in p.Deductions)
+                    pay.Deductions[deduction.Type] = Fmt.Number(deduction.Amount);
+                return pay;
+            })];
             _rows = [.. form.Draft.Select(d => new Row
             {
                 AccountId = d.AccountId,
@@ -222,7 +262,8 @@ else
                 Amount = Fmt.Number(d.Amount),
                 PlanAmount = d.PlanAmount,
                 // Replacing a saved entry adds nothing unless asked to.
-                On = form.ExistingEntryId is null
+                On = form.ExistingEntryId is null,
+                Paycheck = d.FromPaycheck ? _pays.FirstOrDefault(p => p.Date == d.Date) : null
             })];
             _adding = null;
         }
@@ -263,6 +304,16 @@ else
             unclaimed.Remove(match);
             row.Saved = true;
         }
+
+        // A paycheck saves with its contributions, so finding it means they were saved too.
+        foreach (var pay in _pays.Where(p => !p.Saved))
+        {
+            if (latest.RecordedPaychecks.Any(r => r.PayDate == pay.Date && r.Type == pay.Type
+                && _form!.RecordedPaychecks.All(known => known.Id != r.Id)))
+            {
+                pay.Saved = true;
+            }
+        }
     }
 
     private Task ChangeDateAsync(ChangeEventArgs args)
@@ -292,9 +343,89 @@ else
     private static string? Fill(decimal? balance, UpdateAccount account)
         => balance is { } value ? Fmt.Number(account.IsDebt ? -value : value) : null;
 
-    private decimal RowTotal(bool savings)
-        => _rows.Where(r => r.On && (r.Kind == AccountKind.Savings) == savings)
-            .Sum(r => Fmt.TryReadAmount(r.Amount, out var amount) ? amount : 0);
+    private static decimal RowAmount(Row row) => Fmt.TryReadAmount(row.Amount, out var amount) ? amount : 0;
+
+    private void AddPaycheck(PaycheckType type) => _pays.Add(new Pay { Type = type, Date = _form!.Date });
+
+    private void SetPayDate(Pay pay, ChangeEventArgs args)
+    {
+        if (!DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return;
+
+        pay.Date = date;
+        foreach (var row in _rows.Where(r => r.Paycheck == pay && !r.Saved))
+            row.Date = date;
+    }
+
+    private void MoveIn(Row row)
+    {
+        row.Paycheck = _pays.FirstOrDefault(p => p.Date == row.Date && !p.Saved) ?? _pays.First(p => !p.Saved);
+        row.Date = row.Paycheck.Date;
+    }
+
+    // A paycheck is only saved when its gross is filled in; otherwise its contributions save on their own.
+    private static bool Saves(Pay pay) => pay.On && !pay.Saved && !string.IsNullOrWhiteSpace(pay.Gross);
+
+    private static bool Unreadable(Pay pay)
+    {
+        if (!pay.On || pay.Saved)
+            return false;
+
+        var deductions = pay.Deductions.Values.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
+        if (string.IsNullOrWhiteSpace(pay.Gross))
+            return deductions.Count > 0;
+
+        return !Fmt.TryReadAmount(pay.Gross, out var gross) || gross <= 0
+            || deductions.Any(v => !Fmt.TryReadAmount(v, out var amount) || amount < 0);
+    }
+
+    private static List<PaycheckDeduction> Deductions(Pay pay)
+        => [.. pay.Deductions
+            .Select(d => new PaycheckDeduction(d.Key, Fmt.TryReadAmount(d.Value, out var amount) ? amount : 0))
+            .Where(d => d.Amount > 0)];
+
+    // A preview to compare with the payslip: gross less deductions and your 401k and HSA contributions.
+    private decimal? TakeHome(Pay pay)
+        => Fmt.TryReadAmount(pay.Gross, out var gross)
+            ? gross - Deductions(pay).Sum(d => d.Amount)
+                - _rows.Where(r => r.Paycheck == pay && r.On && r.Contributor == ContributionContributorType.Self
+                        && r.Kind is AccountKind.Plan401k or AccountKind.HSA)
+                    .Sum(RowAmount)
+            : null;
+
+    private RenderFragment PaycheckBlock(Pay pay) => __builder =>
+    {
+        var title = $"{Labels.Paycheck(pay.Type)} · {Fmt.Date(pay.Date)}";
+
+        <div class="paycheck" @key="pay">
+            <div class="pf-row wrap">
+                <label class="pf-row">
+                    <input type="checkbox" tabindex="-1" aria-label="Include @title" checked="@pay.On" disabled="@pay.Saved" @onchange="args => pay.On = args.Value is true" />
+                    <b>@title</b>
+                </label>
+                @if (pay.Saved)
+                {
+                    <span class="pf-badge">Saved</span>
+                }
+            </div>
+            <div class="pf-inputs">
+                @if (pay.Type == PaycheckType.Bonus)
+                {
+                    <label class="input"><span class="label">Pay date</span><input type="date" value="@pay.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" disabled="@pay.Saved" @onchange="args => SetPayDate(pay, args)" /></label>
+                }
+                <label class="input"><span class="label">Gross</span><input inputmode="decimal" readonly="@pay.Saved" value="@pay.Gross" @oninput="args => pay.Gross = args.Value?.ToString() ?? string.Empty" /></label>
+                @foreach (var type in Enum.GetValues<DeductionType>())
+                {
+                    <label class="input"><span class="label">@Labels.Deduction(type)</span><input inputmode="decimal" readonly="@pay.Saved" value="@pay.Deductions.GetValueOrDefault(type)" @oninput="args => pay.Deductions[type] = args.Value?.ToString() ?? string.Empty" /></label>
+                }
+            </div>
+            @foreach (var row in _rows.Where(r => r.Paycheck == pay))
+            {
+                @ContributionRow(row)
+            }
+            <Line Label="Take-home" Value="@Fmt.Money(TakeHome(pay))" />
+        </div>
+    };
 
     // A preview while typing. The saved figures come from the API.
     private LiveTotals Totals()
@@ -358,6 +489,14 @@ else
                 {
                     <span class="pf-badge plan">Plan @Fmt.Money(plan)</span>
                 }
+                @if (!row.Saved && row.Paycheck is not null)
+                {
+                    <button type="button" tabindex="-1" class="small-button" @onclick="() => row.Paycheck = null">Move out</button>
+                }
+                else if (!row.Saved && _pays.Any(p => !p.Saved))
+                {
+                    <button type="button" tabindex="-1" class="small-button" @onclick="() => MoveIn(row)">Move to pay</button>
+                }
             </span>
             <input inputmode="decimal" aria-label="@label contribution" readonly="@row.Saved" value="@row.Amount" @oninput="args => row.Amount = args.Value?.ToString() ?? string.Empty" />
         </div>
@@ -392,6 +531,24 @@ else
                 }
 
                 _entrySaved = true;
+            }
+
+            foreach (var pay in _pays.Where(Saves).ToList())
+            {
+                var rows = _rows.Where(r => r.Paycheck == pay && r.On && !r.Saved && RowAmount(r) != 0).ToList();
+                Fmt.TryReadAmount(pay.Gross, out var gross);
+
+                var result = await Edits.PostAsync("api/paychecks", new SavePaycheckRequest(
+                    pay.Date, pay.Type, gross, Deductions(pay),
+                    [.. rows.Select(r => new PaycheckContributionRequest(r.AccountId, r.Contributor, RowAmount(r), r.Date))]));
+                if (!result.IsSuccess)
+                {
+                    ReportPartial(result.ErrorMessage);
+                    return;
+                }
+
+                pay.Saved = true;
+                rows.ForEach(r => r.Saved = true);
             }
 
             foreach (var row in _rows.Where(r => r.On && !r.Saved).ToList())

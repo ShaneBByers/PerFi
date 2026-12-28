@@ -14,7 +14,9 @@ public sealed record ContributionsYear(
     IReadOnlyList<KindContributions> Kinds,
     IReadOnlyList<ContributionEntry> Entries,
     decimal SavingsBalance,
-    decimal SavingsAdded);
+    decimal SavingsAdded,
+    decimal? YourRateGoal,
+    decimal? TotalRateGoal);
 
 // Rates are percentages of gross pay, and null when gross pay is unknown.
 public sealed record ContributionTotals(

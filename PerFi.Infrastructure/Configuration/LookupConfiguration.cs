@@ -12,6 +12,8 @@ internal static class LookupConfiguration
         modelBuilder.Lookup<PayCycleType>("PayCycleTypes");
         modelBuilder.Lookup<TaxTreatment>("TaxTreatments");
         modelBuilder.Lookup<GoalMeasure>("GoalMeasures");
+        modelBuilder.Lookup<PaycheckType>("PaycheckTypes");
+        modelBuilder.Lookup<DeductionType>("DeductionTypes");
         modelBuilder.Lookup<AccountKind>("AccountKinds", kind => kind switch
         {
             AccountKind.Plan401k => "401k",

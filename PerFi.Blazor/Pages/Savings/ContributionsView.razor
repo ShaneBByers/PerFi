@@ -10,8 +10,8 @@
         <div class="tiles">
             @Tile(data.InProgress ? "Invested so far" : "Invested", Fmt.Money(HasContributions(data) ? data.SoFar.Total : (decimal?)null),
                 data.InProgress ? $"{Fmt.Money(HasContributions(data) ? data.FullYear.Total : (decimal?)null)} full year" : $"{data.Paychecks} entries")
-            @Tile("Savings rate", Fmt.Rate(data.FullYear.YourRate), "yours")
-            @Tile("With employer", Fmt.Rate(data.FullYear.TotalRate), $"employer {Fmt.Rate(data.FullYear.EmployerRate)}")
+            @Tile("Savings rate", Fmt.Rate(data.FullYear.YourRate), $"yours{Goal(data.YourRateGoal)}")
+            @Tile("With employer", Fmt.Rate(data.FullYear.TotalRate), $"employer {Fmt.Rate(data.FullYear.EmployerRate)}{Goal(data.TotalRateGoal)}")
         </div>
     </section>
 
@@ -170,6 +170,8 @@
 
     private static bool HasContributions(ContributionsYear data)
         => data.Entries.Count > 0 || data.FullYear.Total != 0;
+
+    private static string Goal(decimal? goal) => goal is { } value ? $" · goal {Fmt.Number(value)}%" : string.Empty;
 
     private static RenderFragment Tile(string label, string value, string sub) => __builder =>
     {

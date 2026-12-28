@@ -27,7 +27,8 @@ public sealed class ImportBackupOperation(
     IContributionService contributionService,
     IGoalService goalService,
     IRetirementPlanService retirementPlanService,
-    IRetirementService retirementService)
+    IRetirementService retirementService,
+    IPaycheckService paycheckService)
 {
     public async Task ExecuteAsync(string backupPath, string username, bool dryRun, CancellationToken cancellationToken = default)
     {
@@ -103,6 +104,7 @@ public sealed class ImportBackupOperation(
             || await dbContext.AllocationSteps.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.RetirementExtraExpenses.AnyAsync(e => e.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Goals.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.Paychecks.AnyAsync(p => p.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.SalaryProgressions.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken);
 
     private async Task RestoreAsync(BackupDocument document, CancellationToken cancellationToken)
@@ -129,6 +131,7 @@ public sealed class ImportBackupOperation(
         await CreateTransactionsAsync(document.Transactions, categoryIds, accountIds, cancellationToken);
 
         await CreateContributionsAsync(document.Contributions, accountIds, cancellationToken);
+        await CreatePaychecksAsync(document.Paychecks ?? [], accountIds, cancellationToken);
 
         await RestoreGoalsAsync(document.Goals ?? [], cancellationToken);
         await RestoreRetirementPlanAsync(document, cancellationToken);
@@ -211,7 +214,9 @@ public sealed class ImportBackupOperation(
                 userConfiguration.ReferencePayDate,
                 userConfiguration.ExpectedAnnualSalaryRaisePercentage,
                 userConfiguration.ExpectedAnnualInflationPercentage,
-                userConfiguration.RetirementAge),
+                userConfiguration.RetirementAge,
+                userConfiguration.YourSavingsRateGoalPercentage,
+                userConfiguration.TotalSavingsRateGoalPercentage),
             cancellationToken);
 
         if (result.IsFailure)
@@ -528,6 +533,33 @@ public sealed class ImportBackupOperation(
         }
 
         System.Console.WriteLine($"Created {contributions.Count} contributions.");
+    }
+
+    private async Task CreatePaychecksAsync(
+        IReadOnlyList<BackupPaycheck> paychecks,
+        IReadOnlyDictionary<string, int> accountIds,
+        CancellationToken cancellationToken)
+    {
+        foreach (var paycheck in paychecks.OrderBy(p => p.PayDate))
+        {
+            var result = await paycheckService.CreateAsync(
+                new SavePaycheckCommand(
+                    paycheck.PayDate,
+                    ParseEnum(paycheck.Type, PaycheckType.Regular),
+                    paycheck.GrossAmount,
+                    [.. paycheck.Deductions.Select(d => new PaycheckDeduction(ParseEnum(d.Type, DeductionType.Other), d.Amount))],
+                    [.. paycheck.Contributions.Select(c => new PaycheckContributionCommand(
+                        accountIds[MakeAccountKey(c.Institution, c.Account)],
+                        ParseEnum(c.Contributor, ContributionContributorType.Self),
+                        c.Amount,
+                        c.Date))]),
+                cancellationToken);
+
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to create paycheck dated {paycheck.PayDate:yyyy-MM-dd}: {result.Error}");
+        }
+
+        System.Console.WriteLine($"Created {paychecks.Count} paychecks.");
     }
 
     private async Task<IDbContextTransaction?> BeginTransactionIfSupportedAsync(CancellationToken cancellationToken)

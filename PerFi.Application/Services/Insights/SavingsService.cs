@@ -11,6 +11,9 @@ internal class SavingsService(FinanceDataLoader loader) : ISavingsService
     public async Task<ContributionsYear> GetContributionsAsync(int? year, CancellationToken cancellationToken = default)
         => SavingsCalculator.Contributions(await loader.LoadAsync(cancellationToken), year);
 
+    public async Task<PaycheckYear> GetPaycheckAsync(int? year, CancellationToken cancellationToken = default)
+        => PaycheckCalculator.Year(await loader.LoadAsync(cancellationToken), year);
+
     public async Task<PlanOverview> GetPlanAsync(CancellationToken cancellationToken = default)
         => SavingsCalculator.Plan(await loader.LoadAsync(cancellationToken));
 

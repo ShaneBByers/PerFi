@@ -13,6 +13,7 @@ internal sealed class Sample
     private readonly List<SalaryProgression> _salaries = [];
     private readonly List<Transaction> _transactions = [];
     private readonly List<TransactionCategory> _categories = [];
+    private readonly List<Paycheck> _paychecks = [];
 
     public DateOnly Today { get; set; } = new(2026, 12, 27);
     public UserConfiguration? Configuration { get; set; } =
@@ -65,6 +66,24 @@ internal sealed class Sample
         return this;
     }
 
+    public Sample Paycheck(string date, decimal gross, PaycheckType type = PaycheckType.Regular, decimal tax = 0,
+        params (int Account, decimal Amount)[] payroll)
+    {
+        var id = _paychecks.Count + 1;
+        _paychecks.Add(new Paycheck(id, Day(date), type, gross,
+            tax > 0 ? [new PaycheckDeduction(DeductionType.FederalTax, tax)] : []));
+
+        foreach (var (account, amount) in payroll)
+        {
+            _contributions.Add(new Contribution(_contributions.Count + 1, Day(date), amount, ContributionContributorType.Self, account)
+            {
+                PaycheckId = id
+            });
+        }
+
+        return this;
+    }
+
     public FinanceData Build()
     {
         var accounts = _accounts.ToDictionary(account => account.Id);
@@ -74,6 +93,9 @@ internal sealed class Sample
             .ToList();
 
         return new FinanceData(Today, _accounts, [], snapshots, _contributions, _plans, _salaries, Configuration,
-            _transactions, _categories, [.. _categories.Select(c => c.Group).DistinctBy(g => g.Id)]);
+            _transactions, _categories, [.. _categories.Select(c => c.Group).DistinctBy(g => g.Id)])
+        {
+            Paychecks = _paychecks
+        };
     }
 }

@@ -44,7 +44,9 @@ public sealed record UserConfigurationResponse(
     DateOnly ReferencePayDate,
     decimal ExpectedAnnualSalaryRaisePercentage,
     decimal ExpectedAnnualInflationPercentage,
-    int RetirementAge);
+    int RetirementAge,
+    decimal? YourSavingsRateGoalPercentage,
+    decimal? TotalSavingsRateGoalPercentage);
 
 public sealed record AccountContributionPlanResponse(
     int Id,

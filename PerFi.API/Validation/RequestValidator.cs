@@ -181,24 +181,35 @@ public static class RequestValidator
 
     public static IReadOnlyDictionary<string, string[]> ValidateCreateUserConfigurationRequest(Requests.CreateUserConfigurationRequest request)
     {
-        return ValidateUserConfigurationFields(
+        return WithSavingsGoals(ValidateUserConfigurationFields(
             request.BirthDate,
             request.PayCycleType,
             request.ReferencePayDate,
             request.ExpectedAnnualSalaryRaisePercentage,
             request.ExpectedAnnualInflationPercentage,
-            request.RetirementAge);
+            request.RetirementAge), request.YourSavingsRateGoalPercentage, request.TotalSavingsRateGoalPercentage);
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateUpdateUserConfigurationRequest(Requests.UpdateUserConfigurationRequest request)
     {
-        return ValidateUserConfigurationFields(
+        return WithSavingsGoals(ValidateUserConfigurationFields(
             request.BirthDate,
             request.PayCycleType,
             request.ReferencePayDate,
             request.ExpectedAnnualSalaryRaisePercentage,
             request.ExpectedAnnualInflationPercentage,
-            request.RetirementAge);
+            request.RetirementAge), request.YourSavingsRateGoalPercentage, request.TotalSavingsRateGoalPercentage);
+    }
+
+    private static IReadOnlyDictionary<string, string[]> WithSavingsGoals(
+        IReadOnlyDictionary<string, string[]> fieldErrors, decimal? you, decimal? total)
+    {
+        var errors = new Dictionary<string, string[]>(fieldErrors);
+        if (you is < 0 or > 100)
+            errors["yourSavingsRateGoalPercentage"] = ["Savings rate goal must be from 0 to 100."];
+        if (total is < 0 or > 100)
+            errors["totalSavingsRateGoalPercentage"] = ["Savings rate goal must be from 0 to 100."];
+        return errors;
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateBulkUpdateFinanceSnapshotCellsRequest(IReadOnlyList<Requests.SnapshotCellUpdateRequest>? updates)

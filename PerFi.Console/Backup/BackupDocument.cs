@@ -19,19 +19,30 @@ public sealed record BackupDocument(
     IReadOnlyList<BackupTransaction> Transactions,
     IReadOnlyList<BackupContribution> Contributions)
 {
-    public const string CurrentSchemaVersion = "1.8";
+    public const string CurrentSchemaVersion = "1.9";
 
     // Older files still import; anything they lack stays empty.
-    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", CurrentSchemaVersion];
+    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", CurrentSchemaVersion];
 
     public IReadOnlyList<BackupGoal>? Goals { get; init; }
     public RetirementAssumptions? RetirementAssumptions { get; init; }
     public IReadOnlyList<AllocationStep>? AllocationSteps { get; init; }
     public IReadOnlyList<BackupCategoryBudget>? CategoryBudgets { get; init; }
     public IReadOnlyList<BackupExtraExpense>? ExtraExpenses { get; init; }
+    public IReadOnlyList<BackupPaycheck>? Paychecks { get; init; }
 }
 
 public sealed record BackupGoal(string Name, string Measure, decimal TargetAmount, DateOnly? TargetDate);
+
+// Contributions that are part of a paycheck are listed here rather than in the top-level list.
+public sealed record BackupPaycheck(
+    DateOnly PayDate,
+    string Type,
+    decimal GrossAmount,
+    IReadOnlyList<BackupDeduction> Deductions,
+    IReadOnlyList<BackupContribution> Contributions);
+
+public sealed record BackupDeduction(string Type, decimal Amount);
 
 public sealed record BackupCategoryBudget(string CategoryGroup, string Category, decimal YearlyAmount, int? StartAge, int? EndAge);
 
@@ -43,7 +54,9 @@ public sealed record BackupUserConfiguration(
     DateOnly ReferencePayDate,
     decimal ExpectedAnnualSalaryRaisePercentage,
     decimal ExpectedAnnualInflationPercentage,
-    int RetirementAge = 65);
+    int RetirementAge = 65,
+    decimal? YourSavingsRateGoalPercentage = null,
+    decimal? TotalSavingsRateGoalPercentage = null);
 
 public sealed record BackupSalaryProgression(DateOnly EffectiveDate, decimal AnnualSalary);
 

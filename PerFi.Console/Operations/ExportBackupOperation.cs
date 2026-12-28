@@ -22,7 +22,8 @@ public sealed class ExportBackupOperation(
     IContributionService contributionService,
     IGoalService goalService,
     IRetirementPlanRepository retirementPlans,
-    IRetirementBudgetRepository retirementBudgets)
+    IRetirementBudgetRepository retirementBudgets,
+    IPaycheckService paycheckService)
 {
     public async Task ExecuteAsync(string outputPath, string username, CancellationToken cancellationToken = default)
     {
@@ -49,6 +50,7 @@ public sealed class ExportBackupOperation(
         var contributions = await contributionService.GetAllContributionsAsync(cancellationToken);
         var userConfiguration = await userConfigurationService.GetUserConfigurationAsync(cancellationToken);
         var salaryProgressions = await salaryProgressionService.GetAllSalaryProgressionsAsync(cancellationToken);
+        var paychecks = await paycheckService.GetPaychecksAsync(cancellationToken);
 
         var contributionPlansByAccountId = new Dictionary<int, IReadOnlyList<AccountContributionPlan>>();
         foreach (var institution in institutions)
@@ -72,8 +74,14 @@ public sealed class ExportBackupOperation(
             BuildFinanceSnapshots(snapshots, accountLookup),
             BuildTransactionCategoryGroups(categoryGroups, categories),
             BuildTransactions(transactions, accountLookup),
-            BuildContributions(contributions, accountLookup))
+            BuildContributions(contributions.Where(contribution => contribution.PaycheckId is null), accountLookup))
         {
+            Paychecks = OmitEmpty(paychecks.Select(paycheck => new BackupPaycheck(
+                paycheck.PayDate,
+                paycheck.Type.ToString(),
+                paycheck.GrossAmount,
+                [.. paycheck.Deductions.Select(d => new BackupDeduction(d.Type.ToString(), d.Amount))],
+                BuildContributions(contributions.Where(c => c.PaycheckId == paycheck.Id), accountLookup)))),
             Goals = OmitEmpty((await goalService.GetGoalsAsync(cancellationToken))
                 .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate))),
             RetirementAssumptions = await retirementPlans.GetAssumptionsAsync(cancellationToken),
@@ -97,6 +105,7 @@ public sealed class ExportBackupOperation(
         System.Console.WriteLine($"Transaction category groups: {categoryGroups.Count}");
         System.Console.WriteLine($"Transactions: {transactions.Count}");
         System.Console.WriteLine($"Contributions: {contributions.Count}");
+        System.Console.WriteLine($"Paychecks: {paychecks.Count}");
         System.Console.WriteLine();
         System.Console.WriteLine($"Backup written to {resolvedPath}");
     }
@@ -146,7 +155,9 @@ public sealed class ExportBackupOperation(
                 userConfiguration.ReferencePayDate,
                 userConfiguration.ExpectedAnnualSalaryRaisePercentage,
                 userConfiguration.ExpectedAnnualInflationPercentage,
-                userConfiguration.RetirementAge);
+                userConfiguration.RetirementAge,
+                userConfiguration.YourSavingsRateGoalPercentage,
+                userConfiguration.TotalSavingsRateGoalPercentage);
 
     private static IReadOnlyList<BackupSalaryProgression> BuildSalaryProgressions(IReadOnlyList<SalaryProgression> salaryProgressions)
         => [.. salaryProgressions
@@ -228,7 +239,7 @@ public sealed class ExportBackupOperation(
             })];
 
     private static IReadOnlyList<BackupContribution> BuildContributions(
-        IReadOnlyList<Contribution> contributions,
+        IEnumerable<Contribution> contributions,
         IReadOnlyDictionary<int, (string Institution, string Account)> accountLookup)
         => [.. contributions
             .OrderBy(contribution => contribution.Date)

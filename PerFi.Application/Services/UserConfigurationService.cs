@@ -23,7 +23,11 @@ internal class UserConfigurationService(IUserConfigurationRepository userConfigu
             command.ReferencePayDate,
             command.ExpectedAnnualSalaryRaisePercentage,
             command.ExpectedAnnualInflationPercentage,
-            command.RetirementAge);
+            command.RetirementAge)
+        {
+            YourSavingsRateGoalPercentage = command.YourSavingsRateGoalPercentage,
+            TotalSavingsRateGoalPercentage = command.TotalSavingsRateGoalPercentage
+        };
 
         var result = await userConfigurationRepository.AddUserConfigurationAsync(userConfiguration, cancellationToken);
 
@@ -46,7 +50,11 @@ internal class UserConfigurationService(IUserConfigurationRepository userConfigu
             command.ReferencePayDate,
             command.ExpectedAnnualSalaryRaisePercentage,
             command.ExpectedAnnualInflationPercentage,
-            command.RetirementAge);
+            command.RetirementAge)
+        {
+            YourSavingsRateGoalPercentage = command.YourSavingsRateGoalPercentage,
+            TotalSavingsRateGoalPercentage = command.TotalSavingsRateGoalPercentage
+        };
 
         return await userConfigurationRepository.UpdateUserConfigurationAsync(userConfiguration, cancellationToken);
     }

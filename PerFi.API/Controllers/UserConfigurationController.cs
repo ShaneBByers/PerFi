@@ -38,7 +38,9 @@ public class UserConfigurationController(IUserConfigurationService userConfigura
             request.ReferencePayDate,
             request.ExpectedAnnualSalaryRaisePercentage,
             request.ExpectedAnnualInflationPercentage,
-            request.RetirementAge);
+            request.RetirementAge,
+            request.YourSavingsRateGoalPercentage,
+            request.TotalSavingsRateGoalPercentage);
 
         var result = await userConfigurationService.CreateUserConfigurationAsync(command, HttpContext.RequestAborted);
 
@@ -67,7 +69,9 @@ public class UserConfigurationController(IUserConfigurationService userConfigura
             request.ReferencePayDate,
             request.ExpectedAnnualSalaryRaisePercentage,
             request.ExpectedAnnualInflationPercentage,
-            request.RetirementAge);
+            request.RetirementAge,
+            request.YourSavingsRateGoalPercentage,
+            request.TotalSavingsRateGoalPercentage);
 
         var result = await userConfigurationService.UpdateUserConfigurationAsync(command, HttpContext.RequestAborted);
 
@@ -86,7 +90,9 @@ public class UserConfigurationController(IUserConfigurationService userConfigura
         userConfiguration.ReferencePayDate,
         userConfiguration.ExpectedAnnualSalaryRaisePercentage,
         userConfiguration.ExpectedAnnualInflationPercentage,
-        userConfiguration.RetirementAge);
+        userConfiguration.RetirementAge,
+        userConfiguration.YourSavingsRateGoalPercentage,
+        userConfiguration.TotalSavingsRateGoalPercentage);
 
     private static bool IsNotFoundError(string? error)
         => !string.IsNullOrWhiteSpace(error) && error.Contains("not found", StringComparison.OrdinalIgnoreCase);

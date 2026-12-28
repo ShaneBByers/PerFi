@@ -11,5 +11,7 @@ public class UserConfigurationEntity
     public decimal ExpectedAnnualSalaryRaisePercentage { get; set; }
     public decimal ExpectedAnnualInflationPercentage { get; set; }
     public int RetirementAge { get; set; }
+    public decimal? YourSavingsRateGoalPercentage { get; set; }
+    public decimal? TotalSavingsRateGoalPercentage { get; set; }
     public required string UserId { get; set; }
 }

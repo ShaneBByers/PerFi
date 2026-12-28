@@ -8,6 +8,9 @@ public sealed record Contribution
     public ContributionContributorType Contributor { get; }
     public int AccountId { get; }
 
+    // Set when the contribution is part of a paycheck.
+    public int? PaycheckId { get; init; }
+
     public Contribution(DateOnly date, decimal amount, ContributionContributorType contributor, int accountId)
     {
         if (date == default)

@@ -76,7 +76,33 @@ public sealed record ContributionsYear(
     int Year, IReadOnlyList<int> Years, bool InProgress, int Paychecks, ContributionTotals SoFar, ContributionTotals FullYear,
     IReadOnlyList<PacePoint> Pace, IReadOnlyList<LimitStatus> Limits, IReadOnlyList<MonthContributions> Months,
     IReadOnlyList<YearContributions> ByYear, IReadOnlyList<KindContributions> Kinds, IReadOnlyList<ContributionEntry> Entries,
-    decimal SavingsBalance, decimal SavingsAdded);
+    decimal SavingsBalance, decimal SavingsAdded, decimal? YourRateGoal, decimal? TotalRateGoal);
+
+public enum PaycheckType { Regular, Bonus }
+
+public enum DeductionType { FederalTax, StateTax, SocialSecurity, Medicare, Other }
+
+public sealed record PaycheckDeduction(DeductionType Type, decimal Amount);
+
+public sealed record SavePaycheckRequest(
+    DateOnly PayDate, PaycheckType Type, decimal GrossAmount, IReadOnlyList<PaycheckDeduction> Deductions,
+    IReadOnlyList<PaycheckContributionRequest>? Contributions = null);
+
+public sealed record PaycheckContributionRequest(int AccountId, ContributionContributorType Contributor, decimal Amount, DateOnly? Date);
+
+public sealed record PaycheckYear(
+    int Year, IReadOnlyList<int> Years, IReadOnlyList<PaycheckSummary> Paychecks, PaycheckBreakdown Total, decimal? TaxRate);
+
+public sealed record PaycheckSummary(
+    int Id, DateOnly PayDate, PaycheckType Type, PaycheckBreakdown Breakdown, IReadOnlyList<PaycheckDeduction> Deductions,
+    IReadOnlyList<PaycheckContribution> Contributions);
+
+public sealed record PaycheckContribution(
+    int Id, int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, decimal Amount,
+    decimal? PlanAmount, bool IsRoth);
+
+public sealed record PaycheckBreakdown(
+    decimal Gross, decimal PreTax, decimal Taxes, decimal Roth, decimal Other, decimal TakeHome, decimal Invested, decimal Saved, decimal Employer);
 
 public sealed record ContributionTotals(
     decimal You, decimal Employer, decimal Total, decimal? Gross, decimal? YourRate, decimal? EmployerRate, decimal? TotalRate);
@@ -119,14 +145,20 @@ public sealed record SpendingLine(decimal Amount, decimal? Usual, decimal? Diffe
 // Update
 public sealed record UpdateForm(
     DateOnly Date, DateOnly? PreviousDate, int? ExistingEntryId, IReadOnlyList<UpdateInstitution> Institutions,
-    IReadOnlyList<DraftContribution> Draft, IReadOnlyList<ContributionEntry> Recorded);
+    IReadOnlyList<DraftContribution> Draft, IReadOnlyList<ContributionEntry> Recorded,
+    IReadOnlyList<DraftPaycheck> Paychecks, IReadOnlyList<RecordedPaycheck> RecordedPaychecks);
+
+public sealed record DraftPaycheck(DateOnly PayDate, decimal? GrossAmount, IReadOnlyList<PaycheckDeduction> Deductions);
+
+public sealed record RecordedPaycheck(int Id, DateOnly PayDate, PaycheckType Type, decimal GrossAmount);
 
 public sealed record UpdateInstitution(string Name, IReadOnlyList<UpdateAccount> Accounts);
 
 public sealed record UpdateAccount(int AccountId, string Name, AccountKind Kind, bool IsDebt, bool IsInvested, decimal? Previous, decimal? Saved);
 
 public sealed record DraftContribution(
-    int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, DateOnly Date, decimal Amount, decimal? PlanAmount);
+    int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, DateOnly Date, decimal Amount,
+    decimal? PlanAmount, bool FromPaycheck);
 
 // Progress
 public enum GoalMeasure { NetWorth, AllInvestments, RetirementAccounts }

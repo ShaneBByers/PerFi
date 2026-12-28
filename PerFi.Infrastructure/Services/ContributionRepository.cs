@@ -23,7 +23,10 @@ internal class ContributionRepository(
                 contribution.Date,
                 contribution.Amount,
                 contribution.Contributor,
-                contribution.AccountId))
+                contribution.AccountId)
+            {
+                PaycheckId = contribution.PaycheckId
+            })
             .ToListAsync(cancellationToken);
     }
 
@@ -42,7 +45,10 @@ internal class ContributionRepository(
                 contributionEntity.Date,
                 contributionEntity.Amount,
                 contributionEntity.Contributor,
-                contributionEntity.AccountId);
+                contributionEntity.AccountId)
+            {
+                PaycheckId = contributionEntity.PaycheckId
+            };
     }
 
     public async Task<Result<int>> AddContributionAsync(Contribution contribution, CancellationToken cancellationToken = default)

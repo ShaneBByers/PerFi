@@ -385,11 +385,16 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<int?>("PaycheckId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
 
                     b.HasIndex("Contributor");
+
+                    b.HasIndex("PaycheckId");
 
                     b.ToTable("Contributions");
                 });
@@ -589,6 +594,51 @@ namespace PerFi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.DeductionType>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("DeductionTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "FederalTax"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "StateTax"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "SocialSecurity"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Medicare"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Other"
+                        });
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.GoalMeasure>", b =>
                 {
                     b.Property<int>("Id")
@@ -664,6 +714,36 @@ namespace PerFi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.PaycheckType>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PaycheckTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "Regular"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "Bonus"
+                        });
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.TaxTreatment>", b =>
                 {
                     b.Property<int>("Id")
@@ -702,6 +782,64 @@ namespace PerFi.Infrastructure.Migrations
                             Id = 4,
                             Name = "Taxable"
                         });
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.PaycheckDeductionEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DeductionTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaycheckId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeductionTypeId");
+
+                    b.HasIndex("PaycheckId", "DeductionTypeId")
+                        .IsUnique();
+
+                    b.ToTable("PaycheckDeductions", (string)null);
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.PaycheckEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("PayDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("PaycheckTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaycheckTypeId");
+
+                    b.HasIndex("UserId", "PayDate", "PaycheckTypeId")
+                        .IsUnique();
+
+                    b.ToTable("Paychecks");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RefreshTokenEntity", b =>
@@ -982,9 +1120,15 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("RetirementAge")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("TotalSavingsRateGoalPercentage")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal?>("YourSavingsRateGoalPercentage")
+                        .HasColumnType("decimal(18,4)");
 
                     b.HasKey("Id");
 
@@ -1128,7 +1272,14 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("PerFi.Infrastructure.Entities.PaycheckEntity", "Paycheck")
+                        .WithMany("Contributions")
+                        .HasForeignKey("PaycheckId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Account");
+
+                    b.Navigation("Paycheck");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.FinanceSnapshotEntity", b =>
@@ -1162,6 +1313,40 @@ namespace PerFi.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.PaycheckDeductionEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.DeductionType>", null)
+                        .WithMany()
+                        .HasForeignKey("DeductionTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerFi.Infrastructure.Entities.PaycheckEntity", "Paycheck")
+                        .WithMany("Deductions")
+                        .HasForeignKey("PaycheckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Paycheck");
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.PaycheckEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.PaycheckType>", null)
+                        .WithMany()
+                        .HasForeignKey("PaycheckTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RefreshTokenEntity", b =>
@@ -1284,6 +1469,13 @@ namespace PerFi.Infrastructure.Migrations
             modelBuilder.Entity("PerFi.Infrastructure.Entities.InstitutionEntity", b =>
                 {
                     b.Navigation("Accounts");
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.PaycheckEntity", b =>
+                {
+                    b.Navigation("Contributions");
+
+                    b.Navigation("Deductions");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.TransactionCategoryEntity", b =>

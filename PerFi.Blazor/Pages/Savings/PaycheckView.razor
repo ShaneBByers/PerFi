@@ -1,0 +1,196 @@
+@inject InsightsApiClient Insights
+@inject EditApiClient Edits
+@inject IToastService Toasts
+@inject IJSRuntime JS
+
+<Loader @ref="_loader" T="PaycheckYear" Key="@(Year?.ToString() ?? "default")" Load="Load" Context="data">
+    @if (data.Paychecks.Count == 0)
+    {
+        <Card Title="Paycheck">
+            <a href="update">Update</a>
+        </Card>
+    }
+    else
+    {
+        var pay = data.Paychecks.FirstOrDefault(p => p.Id == _selected) ?? data.Paychecks[0];
+
+        <Card Title="@($"{Labels.Paycheck(pay.Type)} · {Fmt.FullDate(pay.PayDate)}")">
+            <Side>
+                <select aria-label="Paycheck" value="@pay.Id" @onchange="Select">
+                    @foreach (var item in data.Paychecks)
+                    {
+                        <option value="@item.Id">@($"{Fmt.Date(item.PayDate)}{(item.Type == PaycheckType.Bonus ? " · Bonus" : "")}")</option>
+                    }
+                </select>
+            </Side>
+            <ChildContent>
+                <Line Label="Gross" Value="@Fmt.Money(pay.Breakdown.Gross)" />
+                <Line Label="Pre-tax" Value="@Fmt.Money(pay.Breakdown.PreTax)" />
+                @foreach (var item in pay.Contributions.Where(c => IsPayroll(c) && !c.IsRoth))
+                {
+                    @Contribution(item)
+                }
+                <Line Label="Taxes" Value="@Fmt.Money(pay.Breakdown.Taxes)" />
+                @foreach (var deduction in pay.Deductions.Where(d => d.Type != DeductionType.Other))
+                {
+                    <div class="indent small"><Line Label="@Labels.Deduction(deduction.Type)" Value="@Fmt.Money(deduction.Amount)" /></div>
+                }
+                <Line Label="Roth" Value="@Fmt.Money(pay.Breakdown.Roth)" />
+                @foreach (var item in pay.Contributions.Where(c => IsPayroll(c) && c.IsRoth))
+                {
+                    @Contribution(item)
+                }
+                @if (pay.Breakdown.Other > 0)
+                {
+                    <Line Label="Other" Value="@Fmt.Money(pay.Breakdown.Other)" />
+                }
+                <Line Label="Take-home" Value="@Fmt.Money(pay.Breakdown.TakeHome)" Tone="up" />
+                <Line Label="Invested from take-home" Value="@Fmt.Money(pay.Breakdown.Invested)" />
+                @foreach (var item in pay.Contributions.Where(c => c.Contributor == ContributionContributorType.Self && !IsPayroll(c)))
+                {
+                    @Contribution(item)
+                }
+                <Line Label="Employer" Value="@Fmt.Money(pay.Breakdown.Employer)" />
+                @foreach (var item in pay.Contributions.Where(c => c.Contributor != ContributionContributorType.Self))
+                {
+                    @Contribution(item)
+                }
+                @if (_gross is null)
+                {
+                    <div class="pf-row wrap">
+                        <button type="button" class="small-button" @onclick="() => StartEdit(pay)">Edit</button>
+                        <button type="button" class="small-button" @onclick="() => DeleteAsync(pay)">Delete</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="pf-inputs">
+                        <label class="input"><span class="label">Gross</span><input inputmode="decimal" @bind="_gross" /></label>
+                        @foreach (var type in Enum.GetValues<DeductionType>())
+                        {
+                            <label class="input"><span class="label">@Labels.Deduction(type)</span><input inputmode="decimal" value="@_deductions.GetValueOrDefault(type)" @oninput="args => _deductions[type] = args.Value?.ToString() ?? string.Empty" /></label>
+                        }
+                        <div class="pf-row">
+                            <button type="button" @onclick="() => _gross = null">Cancel</button>
+                            <button type="button" class="primary" @onclick="() => SaveAsync(pay)" disabled="@_saving">Save</button>
+                        </div>
+                    </div>
+                }
+            </ChildContent>
+        </Card>
+
+        <Card Title="@($"Year · {data.Year}")">
+            <div class="stats">
+                <Stat Label="Gross" Value="@Fmt.Money(data.Total.Gross)" />
+                <Stat Label="Taxes" Value="@Fmt.Money(data.Total.Taxes)" />
+                <Stat Label="Take-home" Value="@Fmt.Money(data.Total.TakeHome)" />
+                <Stat Label="Tax rate" Value="@Fmt.Rate(data.TaxRate)" />
+            </div>
+            <Line Label="Pre-tax" Value="@Fmt.Money(data.Total.PreTax)" />
+            <Line Label="Roth" Value="@Fmt.Money(data.Total.Roth)" />
+            <Line Label="Invested from take-home" Value="@Fmt.Money(data.Total.Invested)" />
+            <Line Label="Employer" Value="@Fmt.Money(data.Total.Employer)" />
+            <Line Label="Paychecks" Value="@data.Paychecks.Count.ToString()" />
+        </Card>
+    }
+</Loader>
+
+@code {
+    [Parameter]
+    public int? Year { get; set; }
+
+    [Parameter]
+    public EventCallback<PaycheckYear> Loaded { get; set; }
+
+    private Loader<PaycheckYear> _loader = default!;
+    private int? _selected;
+    private string? _gross;
+    private readonly Dictionary<DeductionType, string> _deductions = [];
+    private bool _saving;
+
+    private async Task<PaycheckYear> Load()
+    {
+        var data = await Insights.GetAsync<PaycheckYear>($"api/savings/paycheck{(Year is null ? "" : $"?year={Year}")}");
+        _gross = null;
+        await Loaded.InvokeAsync(data);
+        return data;
+    }
+
+    private void Select(ChangeEventArgs args)
+    {
+        _selected = int.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        _gross = null;
+    }
+
+    private static bool IsPayroll(PaycheckContribution item)
+        => item.Contributor == ContributionContributorType.Self && item.Kind is AccountKind.Plan401k or AccountKind.HSA;
+
+    private RenderFragment Contribution(PaycheckContribution item) => __builder =>
+    {
+        <div class="indent small">
+            <Line Label="@($"{item.AccountName}{(item.Contributor == ContributionContributorType.Self ? "" : $" {Labels.Contributor(item.Contributor)}")}")">
+                @Fmt.Money(item.Amount)
+                @if (item.PlanAmount is { } plan)
+                {
+                    <span class="pf-badge plan">Plan @Fmt.Money(plan)</span>
+                }
+            </Line>
+        </div>
+    };
+
+    private void StartEdit(PaycheckSummary pay)
+    {
+        _gross = Fmt.Number(pay.Breakdown.Gross);
+        _deductions.Clear();
+        foreach (var deduction in pay.Deductions)
+            _deductions[deduction.Type] = Fmt.Number(deduction.Amount);
+    }
+
+    private async Task SaveAsync(PaycheckSummary pay)
+    {
+        if (!Fmt.TryReadAmount(_gross, out var gross))
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        var deductions = new List<PaycheckDeduction>();
+        foreach (var (type, text) in _deductions)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                continue;
+
+            if (!Fmt.TryReadAmount(text, out var amount))
+            {
+                Toasts.ShowError("Check the numbers.");
+                return;
+            }
+
+            deductions.Add(new PaycheckDeduction(type, amount));
+        }
+
+        _saving = true;
+        var result = await Edits.PutAsync($"api/paychecks/{pay.Id}", new SavePaycheckRequest(pay.PayDate, pay.Type, gross, deductions));
+        _saving = false;
+        await FinishAsync(result);
+    }
+
+    private async Task DeleteAsync(PaycheckSummary pay)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete the {Fmt.Date(pay.PayDate)} paycheck? Its contributions are kept."))
+            return;
+
+        await FinishAsync(await Edits.DeleteAsync($"api/paychecks/{pay.Id}"));
+    }
+
+    private async Task FinishAsync(ApiResult result)
+    {
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        await _loader.ReloadAsync();
+    }
+}

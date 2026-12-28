@@ -16,6 +16,10 @@ internal sealed class UserConfigurationConfiguration : IEntityTypeConfiguration<
             .HasColumnType("decimal(18,4)");
         entity.Property(configuration => configuration.ExpectedAnnualInflationPercentage)
             .HasColumnType("decimal(18,4)");
+        entity.Property(configuration => configuration.YourSavingsRateGoalPercentage)
+            .HasColumnType("decimal(18,4)");
+        entity.Property(configuration => configuration.TotalSavingsRateGoalPercentage)
+            .HasColumnType("decimal(18,4)");
 
         entity.HasLookup<UserConfigurationEntity, PayCycleType>(nameof(UserConfigurationEntity.PayCycleType));
 

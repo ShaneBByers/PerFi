@@ -10,6 +10,10 @@ public sealed record UserConfiguration
     public decimal ExpectedAnnualInflationPercentage { get; }
     public int RetirementAge { get; }
 
+    // Optional targets as a percentage of gross pay: your contributions, and yours plus your employer's.
+    public decimal? YourSavingsRateGoalPercentage { get; init; }
+    public decimal? TotalSavingsRateGoalPercentage { get; init; }
+
     public UserConfiguration(
         DateOnly birthDate,
         PayCycleType payCycleType,

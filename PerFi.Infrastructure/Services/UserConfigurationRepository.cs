@@ -58,6 +58,8 @@ internal class UserConfigurationRepository(
         entity.ExpectedAnnualSalaryRaisePercentage = userConfiguration.ExpectedAnnualSalaryRaisePercentage;
         entity.ExpectedAnnualInflationPercentage = userConfiguration.ExpectedAnnualInflationPercentage;
         entity.RetirementAge = userConfiguration.RetirementAge;
+        entity.YourSavingsRateGoalPercentage = userConfiguration.YourSavingsRateGoalPercentage;
+        entity.TotalSavingsRateGoalPercentage = userConfiguration.TotalSavingsRateGoalPercentage;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -73,6 +75,8 @@ internal class UserConfigurationRepository(
             ExpectedAnnualSalaryRaisePercentage = userConfiguration.ExpectedAnnualSalaryRaisePercentage,
             ExpectedAnnualInflationPercentage = userConfiguration.ExpectedAnnualInflationPercentage,
             RetirementAge = userConfiguration.RetirementAge,
+            YourSavingsRateGoalPercentage = userConfiguration.YourSavingsRateGoalPercentage,
+            TotalSavingsRateGoalPercentage = userConfiguration.TotalSavingsRateGoalPercentage,
             UserId = currentUserService.UserId
         };
     }
@@ -86,6 +90,10 @@ internal class UserConfigurationRepository(
             entity.ReferencePayDate,
             entity.ExpectedAnnualSalaryRaisePercentage,
             entity.ExpectedAnnualInflationPercentage,
-            entity.RetirementAge);
+            entity.RetirementAge)
+        {
+            YourSavingsRateGoalPercentage = entity.YourSavingsRateGoalPercentage,
+            TotalSavingsRateGoalPercentage = entity.TotalSavingsRateGoalPercentage
+        };
     }
 }

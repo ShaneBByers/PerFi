@@ -23,13 +23,17 @@ internal static class SavingsCalculator
     public static IReadOnlyList<int> Years(FinanceData data)
         => [.. data.Snapshots.Select(s => s.Date.Year)
             .Concat(data.Contributions.Select(c => c.Date.Year))
+            .Concat(data.Paychecks.Select(p => p.PayDate.Year))
             .Append(data.Today.Year)
             .Distinct()
             .OrderDescending()];
 
     private static int DefaultYear(FinanceData data)
     {
-        var dates = data.Snapshots.Select(s => s.Date).Concat(data.Contributions.Select(c => c.Date)).ToList();
+        var dates = data.Snapshots.Select(s => s.Date)
+            .Concat(data.Contributions.Select(c => c.Date))
+            .Concat(data.Paychecks.Select(p => p.PayDate))
+            .ToList();
         return dates.Count == 0 ? data.Today.Year : dates.Max().Year;
     }
 
@@ -109,7 +113,9 @@ internal static class SavingsCalculator
             kinds,
             entries,
             ledger.Total(ledger.Last, a => a.Kind == AccountKind.Savings),
-            entries.Where(e => e.Kind == AccountKind.Savings).Sum(e => e.Amount));
+            entries.Where(e => e.Kind == AccountKind.Savings).Sum(e => e.Amount),
+            data.Configuration?.YourSavingsRateGoalPercentage,
+            data.Configuration?.TotalSavingsRateGoalPercentage);
     }
 
     private static Year Build(FinanceData data, Ledger ledger, int year)
@@ -118,10 +124,13 @@ internal static class SavingsCalculator
         var yearStart = new DateOnly(year, 1, 1);
         var yearEnd = new DateOnly(year, 12, 31);
 
-        var dates = data.Snapshots.Select(s => s.Date).Concat(data.Contributions.Select(c => c.Date)).ToList();
+        var dates = data.Snapshots.Select(s => s.Date)
+            .Concat(data.Contributions.Select(c => c.Date))
+            .Concat(data.Paychecks.Select(p => p.PayDate))
+            .ToList();
         var trackingStart = dates.Count == 0 ? data.Today : dates.Min();
 
-        // Recorded through the latest entry or contribution of the year.
+        // Recorded through the latest entry, contribution or paycheck of the year.
         var cutoff = dates.Where(d => d.Year == year).DefaultIfEmpty(yearStart.AddDays(-1)).Max();
         var lastEntry = data.Snapshots.Select(s => s.Date).Where(d => d.Year == year).DefaultIfEmpty(yearStart.AddDays(-1)).Max();
 
@@ -159,16 +168,25 @@ internal static class SavingsCalculator
             }
         }
 
-        decimal? Gross(IEnumerable<DateOnly> payDatesToSum)
+        // Recorded paychecks replace the salary estimate for their payday, and bonuses add to it.
+        var recordedGross = configuration is null ? [] : PaySchedule.RecordedGross(data.Paychecks, payDates, configuration);
+        var bonuses = data.Paychecks.Where(p => p.Type == PaycheckType.Bonus && p.PayDate.Year == year).ToList();
+
+        decimal? Gross(IReadOnlyList<DateOnly> payDatesToSum, DateOnly through)
         {
-            if (configuration is null || data.Salaries.Count == 0)
+            if (configuration is null || (data.Salaries.Count == 0
+                && (recordedGross.Count == 0 || payDatesToSum.Any(d => !recordedGross.ContainsKey(d)))))
                 return null;
 
-            return PaySchedule.Gross(data.Salaries, configuration, payDatesToSum);
+            var estimated = payDatesToSum.Where(d => !recordedGross.ContainsKey(d)).ToList();
+
+            return (estimated.Count == 0 ? 0 : PaySchedule.Gross(data.Salaries, configuration, estimated))
+                + payDatesToSum.Sum(d => recordedGross.GetValueOrDefault(d))
+                + bonuses.Where(b => b.PayDate <= through).Sum(b => b.GrossAmount);
         }
 
-        var soFarGross = Gross(tracked.Where(d => d <= cutoff));
-        var fullGross = remaining.Count > 0 ? Gross(tracked.Where(d => d <= cutoff || d > lastEntry)) : soFarGross;
+        var soFarGross = Gross([.. tracked.Where(d => d <= cutoff)], cutoff);
+        var fullGross = remaining.Count > 0 ? Gross([.. tracked.Where(d => d <= cutoff || d > lastEntry)], yearEnd) : soFarGross;
 
         return new Year(
             recorded,

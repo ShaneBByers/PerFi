@@ -25,6 +25,7 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         System.Console.WriteLine($"- FinanceSnapshots: {snapshotCount}");
         System.Console.WriteLine($"- Transactions: {transactionCount}");
         System.Console.WriteLine($"- Contributions: {contributionCount}");
+        System.Console.WriteLine($"- Paychecks: {await dbContext.Paychecks.CountAsync(cancellationToken)}");
         System.Console.WriteLine($"- Accounts: {accountCount}");
         System.Console.WriteLine($"- Institutions: {institutionCount}");
         System.Console.WriteLine($"- TransactionCategories: {transactionCategoryCount}");
@@ -54,6 +55,8 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         await dbContext.FinanceSnapshots.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Transactions.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Contributions.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.PaycheckDeductions.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Paychecks.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Accounts.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Institutions.ExecuteDeleteAsync(cancellationToken);
         await dbContext.RetirementExtraExpenses.ExecuteDeleteAsync(cancellationToken);

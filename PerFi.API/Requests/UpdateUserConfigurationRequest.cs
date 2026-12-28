@@ -8,4 +8,6 @@ public record UpdateUserConfigurationRequest(
     DateOnly ReferencePayDate,
     decimal ExpectedAnnualSalaryRaisePercentage,
     decimal ExpectedAnnualInflationPercentage,
-    int RetirementAge);
+    int RetirementAge,
+    decimal? YourSavingsRateGoalPercentage = null,
+    decimal? TotalSavingsRateGoalPercentage = null);

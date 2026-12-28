@@ -5,14 +5,14 @@
 
 <div class="pf-head">
     <h1>Savings</h1>
-    @if (Current == "contributions" && _years.Count > 0)
+    @if ((Current == "contributions" || Current == "paycheck") && _years.Count > 0)
     {
         <Stepper Label="Year" Options="@([.. _years.Select(y => (y.ToString(), y.ToString()))])" Value="@(_year?.ToString() ?? _years[0].ToString())" ValueChanged="SelectYear" />
     }
 </div>
 
 <Tabs Base="savings" Current="@Current"
-      Items="@([new("contributions", "Contributions"), new("plan", "Plan"), new("paycheck", "Paycheck", true)])" />
+      Items="@([new("contributions", "Contributions"), new("plan", "Plan"), new("paycheck", "Paycheck")])" />
 
 @switch (Current)
 {
@@ -20,8 +20,7 @@
         <PlanView />
         break;
     case "paycheck":
-        <Card Title="Paycheck" Planned="true" />
-        <Card Title="Year" Planned="true" />
+        <PaycheckView Year="_year" Loaded="OnPaycheckLoaded" />
         break;
     default:
         <ContributionsView Year="_year" Loaded="OnLoaded" />
@@ -40,6 +39,13 @@
     private void SelectYear(string year) => _year = int.Parse(year);
 
     private void OnLoaded(ContributionsYear data)
+    {
+        _years = data.Years;
+        _year ??= data.Year;
+        StateHasChanged();
+    }
+
+    private void OnPaycheckLoaded(PaycheckYear data)
     {
         _years = data.Years;
         _year ??= data.Year;

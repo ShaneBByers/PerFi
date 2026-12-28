@@ -62,4 +62,14 @@ public static class Labels
 
     public static string Contributor(ContributionContributorType contributor)
         => contributor == ContributionContributorType.Self ? "You" : contributor.ToString();
+
+    public static string Paycheck(PaycheckType type) => type == PaycheckType.Bonus ? "Bonus" : "Paycheck";
+
+    public static string Deduction(DeductionType type) => type switch
+    {
+        DeductionType.FederalTax => "Federal tax",
+        DeductionType.StateTax => "State tax",
+        DeductionType.SocialSecurity => "Social Security",
+        _ => type.ToString()
+    };
 }

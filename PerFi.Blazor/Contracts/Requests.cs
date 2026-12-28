@@ -27,7 +27,9 @@ public sealed record CreateUserConfigurationRequest(
     DateOnly ReferencePayDate,
     decimal ExpectedAnnualSalaryRaisePercentage,
     decimal ExpectedAnnualInflationPercentage,
-    int RetirementAge);
+    int RetirementAge,
+    decimal? YourSavingsRateGoalPercentage,
+    decimal? TotalSavingsRateGoalPercentage);
 
 public sealed record UpdateUserConfigurationRequest(
     DateOnly BirthDate,
@@ -35,7 +37,9 @@ public sealed record UpdateUserConfigurationRequest(
     DateOnly ReferencePayDate,
     decimal ExpectedAnnualSalaryRaisePercentage,
     decimal ExpectedAnnualInflationPercentage,
-    int RetirementAge);
+    int RetirementAge,
+    decimal? YourSavingsRateGoalPercentage,
+    decimal? TotalSavingsRateGoalPercentage);
 
 public sealed record CreateAccountContributionPlanRequest(
     ContributionContributorType ContributorType,

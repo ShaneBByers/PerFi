@@ -25,6 +25,8 @@ public class PerFiDbContext(DbContextOptions<PerFiDbContext> options)
     public DbSet<AllocationStepEntity> AllocationSteps { get; set; }
     public DbSet<RetirementCategoryBudgetEntity> RetirementCategoryBudgets { get; set; }
     public DbSet<RetirementExtraExpenseEntity> RetirementExtraExpenses { get; set; }
+    public DbSet<PaycheckEntity> Paychecks { get; set; }
+    public DbSet<PaycheckDeductionEntity> PaycheckDeductions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -10,4 +10,6 @@ public class ContributionEntity
     public ContributionContributorType Contributor { get; set; }
     public int AccountId { get; set; }
     public AccountEntity Account { get; set; } = null!;
+    public int? PaycheckId { get; set; }
+    public PaycheckEntity? Paycheck { get; set; }
 }

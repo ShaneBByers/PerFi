@@ -22,6 +22,7 @@ internal sealed record FinanceData(
     public IReadOnlyList<AllocationStep> AllocationSteps { get; init; } = [];
     public IReadOnlyList<CategoryBudget> CategoryBudgets { get; init; } = [];
     public IReadOnlyList<ExtraExpense> ExtraExpenses { get; init; } = [];
+    public IReadOnlyList<Paycheck> Paychecks { get; init; } = [];
 }
 
 internal sealed class FinanceDataLoader(
@@ -38,6 +39,7 @@ internal sealed class FinanceDataLoader(
     IGoalRepository goals,
     IRetirementPlanRepository retirementPlans,
     IRetirementBudgetRepository retirementBudgets,
+    IPaycheckRepository paychecks,
     TimeProvider timeProvider)
 {
     // Sequential on purpose: the repositories share one DbContext.
@@ -59,6 +61,7 @@ internal sealed class FinanceDataLoader(
             Assumptions = await retirementPlans.GetAssumptionsAsync(cancellationToken) ?? RetirementAssumptions.Default,
             AllocationSteps = await retirementPlans.GetAllocationAsync(cancellationToken),
             CategoryBudgets = await retirementBudgets.GetCategoryBudgetsAsync(cancellationToken),
-            ExtraExpenses = await retirementBudgets.GetExtraExpensesAsync(cancellationToken)
+            ExtraExpenses = await retirementBudgets.GetExtraExpensesAsync(cancellationToken),
+            Paychecks = await paychecks.GetPaychecksAsync(cancellationToken)
         };
 }

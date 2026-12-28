@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using PerFi.API.Requests;
+using PerFi.Application.Commands;
 using PerFi.Domain.Entities;
 using PerFi.Infrastructure.Entities;
 using PerFi.Tests.Shared;
@@ -26,6 +27,12 @@ public class InsightsApiTests(PerFiApiFactory factory) : IClassFixture<PerFiApiF
         "/api/networth/history",
         "/api/savings/contributions",
         "/api/savings/plan",
+        "/api/savings/paycheck",
+        "/api/paychecks",
+        "/api/retirement/overview",
+        "/api/retirement/budget",
+        "/api/retirement/settings",
+        "/api/goals",
         "/api/spending/summary",
         "/api/progress/milestones",
         "/api/progress/upcoming",
@@ -86,6 +93,13 @@ public class InsightsApiTests(PerFiApiFactory factory) : IClassFixture<PerFiApiF
 
         var home = await client.GetFromJsonAsync<JsonElement>("/api/home");
         Assert.Equal(11_600m, home.GetProperty("netWorth").GetDecimal());
+
+        var paycheck = await client.PostAsJsonAsync("/api/paychecks", new SavePaycheckCommand(
+            new DateOnly(2024, 1, 19), PaycheckType.Regular, 4_000m, [new(DeductionType.FederalTax, 400m)],
+            [new(accountId, ContributionContributorType.Self, 200m)]));
+        Assert.Equal(HttpStatusCode.Created, paycheck.StatusCode);
+        var year = await client.GetFromJsonAsync<JsonElement>("/api/savings/paycheck?year=2024");
+        Assert.Equal(3_400m, year.GetProperty("total").GetProperty("takeHome").GetDecimal());
 
         using var otherClient = await CreateSignedInClientAsync();
         var otherHome = await otherClient.GetFromJsonAsync<JsonElement>("/api/home");

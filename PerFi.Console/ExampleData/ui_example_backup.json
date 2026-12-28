@@ -1,5 +1,16 @@
 {
- "schemaVersion": "1.8",
+ "schemaVersion": "1.9",
+"paychecks": [
+ { "payDate": "2026-12-11", "type": "Regular", "grossAmount": 4615.38,
+   "deductions": [ { "type": "FederalTax", "amount": 520 }, { "type": "StateTax", "amount": 180 }, { "type": "SocialSecurity", "amount": 278.08 }, { "type": "Medicare", "amount": 65.03 } ],
+   "contributions": [
+     { "date": "2026-12-11", "amount": 415.38, "contributor": "Self", "institution": "Northstar", "account": "401k Traditional" },
+     { "date": "2026-12-11", "amount": 230.77, "contributor": "Employer", "institution": "Northstar", "account": "401k Traditional" },
+     { "date": "2026-12-11", "amount": 184.62, "contributor": "Self", "institution": "Northstar", "account": "401k Roth" },
+     { "date": "2026-12-11", "amount": 130, "contributor": "Self", "institution": "Lakeside", "account": "HSA" },
+     { "date": "2026-12-11", "amount": 35, "contributor": "Employer", "institution": "Lakeside", "account": "HSA" }
+   ] }
+],
 "categoryBudgets": [
  { "categoryGroup": "Home", "category": "Mortgage", "yearlyAmount": 0 }
 ],
@@ -11248,45 +11259,10 @@
   },
   {
    "date": "2026-12-11",
-   "amount": 415.38,
-   "contributor": "Self",
-   "institution": "Northstar",
-   "account": "401k Traditional"
-  },
-  {
-   "date": "2026-12-11",
-   "amount": 230.77,
-   "contributor": "Employer",
-   "institution": "Northstar",
-   "account": "401k Traditional"
-  },
-  {
-   "date": "2026-12-11",
-   "amount": 184.62,
-   "contributor": "Self",
-   "institution": "Northstar",
-   "account": "401k Roth"
-  },
-  {
-   "date": "2026-12-11",
    "amount": 288.46,
    "contributor": "Self",
    "institution": "Vantage",
    "account": "Traditional IRA"
-  },
-  {
-   "date": "2026-12-11",
-   "amount": 130,
-   "contributor": "Self",
-   "institution": "Lakeside",
-   "account": "HSA"
-  },
-  {
-   "date": "2026-12-11",
-   "amount": 35,
-   "contributor": "Employer",
-   "institution": "Lakeside",
-   "account": "HSA"
   },
   {
    "date": "2026-12-11",

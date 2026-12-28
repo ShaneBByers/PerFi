@@ -22,6 +22,16 @@ public class SavingsController(ISavingsService savingsService) : ControllerBase
         return Ok(await savingsService.GetContributionsAsync(year, HttpContext.RequestAborted));
     }
 
+    [HttpGet("paycheck")]
+    public async Task<IActionResult> GetPaycheck([FromQuery] int? year)
+    {
+        var validationErrors = RequestValidator.ValidateYear(year);
+        if (validationErrors.Count > 0)
+            return BadRequest(validationErrors.ToValidationProblemDetails());
+
+        return Ok(await savingsService.GetPaycheckAsync(year, HttpContext.RequestAborted));
+    }
+
     [HttpGet("plan")]
     public async Task<IActionResult> GetPlan()
         => Ok(await savingsService.GetPlanAsync(HttpContext.RequestAborted));
