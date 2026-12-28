@@ -1,29 +1,30 @@
 namespace PerFi.Domain.Entities;
 
+// The numbers are stored in the database and sent to the UI: never renumber them.
 public enum AccountKind
 {
-    Plan401k,
-    Ira,
-    Hsa,
-    Brokerage,
-    Hysa,
-    Cash,
-    Property,
-    Mortgage,
-    Loan,
-    CreditCard,
-    Other
+    Other = 0,
+    Plan401k = 1,
+    IRA = 2,
+    HSA = 3,
+    Brokerage = 4,
+    Savings = 5,
+    Checking = 6,
+    Asset = 7,
+    Mortgage = 8,
+    Loan = 9,
+    CreditCard = 10
 }
 
-// Declaration order is display order.
+// How screens group accounts. Derived from the kind; declaration order is display order.
 public enum AccountGroup
 {
     Retirement,
-    Health,
-    Investing,
-    Property,
+    HSA,
+    Brokerage,
+    Assets,
     Debt,
-    Cash,
-    Hysa,
+    Checking,
+    Savings,
     Other
 }

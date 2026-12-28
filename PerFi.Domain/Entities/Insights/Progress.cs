@@ -1,16 +1,7 @@
 namespace PerFi.Domain.Entities.Insights;
 
-public enum MilestoneSeries
-{
-    NetWorth,
-    Invested,
-    Retirement,
-    Health,
-    Investing
-}
-
 public sealed record MilestoneSummary(
-    MilestoneSeries Series,
+    GoalMeasure Series,
     IReadOnlyList<MilestoneLevel> Levels,
     IReadOnlyList<DatedRow> Birthdays,
     IReadOnlyList<DatedRow> NewYears,
@@ -49,7 +40,7 @@ public sealed record UpcomingItem(
     string? AccountName = null,
     ContributionContributorType? Contributor = null,
     AccountContributionPlan? Plan = null,
-    MilestoneSeries? Series = null,
+    GoalMeasure? Series = null,
     decimal? Level = null,
     AgeEvent? AgeEvent = null);
 

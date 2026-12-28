@@ -15,7 +15,7 @@ internal class ContributionRepository(
     {
         return await dbContext.Contributions
             .AsNoTracking()
-            .Where(contribution => contribution.UserId == currentUserService.UserId)
+            .Where(contribution => contribution.Account.Institution.UserId == currentUserService.UserId)
             .OrderBy(contribution => contribution.Date)
             .ThenBy(contribution => contribution.Id)
             .Select(contribution => new Contribution(
@@ -32,7 +32,7 @@ internal class ContributionRepository(
         var contributionEntity = await dbContext.Contributions
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                contribution => contribution.Id == id && contribution.UserId == currentUserService.UserId,
+                contribution => contribution.Id == id && contribution.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         return contributionEntity is null
@@ -59,7 +59,6 @@ internal class ContributionRepository(
         {
             Date = contribution.Date,
             Amount = contribution.Amount,
-            UserId = currentUserService.UserId,
             Contributor = contribution.Contributor,
             AccountId = account.Id,
             Account = account
@@ -75,7 +74,7 @@ internal class ContributionRepository(
     {
         var entity = await dbContext.Contributions
             .FirstOrDefaultAsync(
-                contributionEntity => contributionEntity.Id == contribution.Id && contributionEntity.UserId == currentUserService.UserId,
+                contributionEntity => contributionEntity.Id == contribution.Id && contributionEntity.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)
@@ -103,7 +102,7 @@ internal class ContributionRepository(
     {
         var entity = await dbContext.Contributions
             .FirstOrDefaultAsync(
-                contribution => contribution.Id == contributionId && contribution.UserId == currentUserService.UserId,
+                contribution => contribution.Id == contributionId && contribution.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)

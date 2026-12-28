@@ -51,7 +51,7 @@ internal static class NetWorthProjectionCalculator
             .ToList();
 
         var groupNames = accounts
-            .Select(account => account.Type.Name)
+            .Select(account => account.Kind.ToString())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -289,7 +289,7 @@ internal static class NetWorthProjectionCalculator
         var groups = groupNames
             .Select(groupName => BuildGroup(
                 groupName,
-                accountTimelines.Where(timeline => timeline.Account.Type.Name.Equals(groupName, StringComparison.OrdinalIgnoreCase)).ToList(),
+                accountTimelines.Where(timeline => timeline.Account.Kind.ToString() == groupName).ToList(),
                 checkpoints,
                 startIndex,
                 endIndex,

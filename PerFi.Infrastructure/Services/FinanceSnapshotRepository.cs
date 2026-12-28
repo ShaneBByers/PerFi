@@ -13,76 +13,33 @@ internal class FinanceSnapshotRepository(
 {
     public async Task<IReadOnlyList<FinanceSnapshot>> GetAllSnapshotsAsync(CancellationToken cancellationToken = default)
     {
-        return await dbContext.FinanceSnapshots
-            .AsNoTracking()
+        var entities = await dbContext.FinanceSnapshots
+            .AsNoTrackingWithIdentityResolution()
             .Where(s => s.UserId == currentUserService.UserId)
             .OrderBy(s => s.Date)
             .Include(s => s.AccountBalances)
                 .ThenInclude(ab => ab.Account)
-                    .ThenInclude(a => a.AccountType)
-                        .ThenInclude(t => t.AccountTypeGroup)
-            .Select(s => new FinanceSnapshot(
-                s.Id,
-                s.Date,
-                s.AccountBalances.Select(ab => new AccountBalance(
-                    new Account(
-                        ab.Account.Id,
-                        ab.Account.Name,
-                        new AccountType(
-                            ab.Account.AccountType.Id,
-                            ab.Account.AccountType.Name,
-                            new AccountTypeGroup(ab.Account.AccountType.AccountTypeGroup.Id, ab.Account.AccountType.AccountTypeGroup.Name)
-                            {
-                                DisplayOrder = ab.Account.AccountType.AccountTypeGroup.DisplayOrder
-                            })
-                        {
-                            DisplayOrderInGroup = ab.Account.AccountType.DisplayOrderInGroup
-                        },
-                        ab.Account.InstitutionId)
-                    {
-                        DisplayOrderInGroup = ab.Account.DisplayOrderInGroup
-                    },
-                    ab.Balance)).ToList()))
             .ToListAsync(cancellationToken);
+
+        return [.. entities.Select(ToDomain)];
     }
 
     public async Task<FinanceSnapshot?> GetSnapshotByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         var snapshotEntity = await dbContext.FinanceSnapshots
             .AsNoTracking()
-            .OrderBy(s => s.Date)
             .Include(s => s.AccountBalances)
                 .ThenInclude(ab => ab.Account)
-                    .ThenInclude(a => a.AccountType)
-                        .ThenInclude(t => t.AccountTypeGroup)
             .FirstOrDefaultAsync(s => s.Id == id && s.UserId == currentUserService.UserId, cancellationToken);
 
-        if (snapshotEntity == null)
-            return null;
-
-        return new FinanceSnapshot(
-            snapshotEntity.Id,
-            snapshotEntity.Date,
-            [.. snapshotEntity.AccountBalances.Select(ab =>
-            {
-                var group = new AccountTypeGroup(ab.Account.AccountType.AccountTypeGroup.Id, ab.Account.AccountType.AccountTypeGroup.Name)
-                {
-                    DisplayOrder = ab.Account.AccountType.AccountTypeGroup.DisplayOrder
-                };
-
-                var type = new AccountType(ab.Account.AccountType.Id, ab.Account.AccountType.Name, group)
-                {
-                    DisplayOrderInGroup = ab.Account.AccountType.DisplayOrderInGroup
-                };
-
-                var account = new Account(ab.Account.Id, ab.Account.Name, type, ab.Account.InstitutionId)
-                {
-                    DisplayOrderInGroup = ab.Account.DisplayOrderInGroup
-                };
-
-                return new AccountBalance(account, ab.Balance);
-            })]);
+        return snapshotEntity is null ? null : ToDomain(snapshotEntity);
     }
+
+    private static FinanceSnapshot ToDomain(FinanceSnapshotEntity snapshot)
+        => new(
+            snapshot.Id,
+            snapshot.Date,
+            [.. snapshot.AccountBalances.Select(ab => new AccountBalance(ab.Account.ToDomain(), ab.Balance))]);
 
     public async Task<Result<int>> AddSnapshotAsync(FinanceSnapshot snapshot, CancellationToken cancellationToken = default)
     {
@@ -101,7 +58,6 @@ internal class FinanceSnapshotRepository(
             {
                 AccountId = ab.Account.Id,
                 Account = existingAccounts.First(a => a.Id == ab.Account.Id),
-                UserId = currentUserService.UserId,
                 Balance = ab.Balance
             })]
         };
@@ -137,7 +93,6 @@ internal class FinanceSnapshotRepository(
             AccountId = ab.Account.Id,
             Account = existingAccounts.First(a => a.Id == ab.Account.Id),
             FinanceSnapshotId = snapshotEntity.Id,
-            UserId = currentUserService.UserId,
             Balance = ab.Balance
         })];
 
@@ -207,7 +162,6 @@ internal class FinanceSnapshotRepository(
                     AccountId = update.AccountId,
                     Account = existingAccounts[update.AccountId],
                     FinanceSnapshotId = snapshot.Id,
-                    UserId = currentUserService.UserId,
                     Balance = update.Balance
                 });
             }

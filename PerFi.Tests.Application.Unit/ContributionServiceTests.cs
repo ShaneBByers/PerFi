@@ -11,7 +11,7 @@ namespace PerFi.Tests.Application.Unit;
 public class ContributionServiceTests
 {
     private static Account CreateAccount(int id = 1)
-        => new(id, "Checking", new AccountType(1, "Checking", new AccountTypeGroup(1, "Assets")), 1);
+        => new(id, "Checking", AccountKind.Checking, 1);
 
     [Fact]
     public async Task CreateContributionAsync_WithMissingAccount_ReturnsFailure()

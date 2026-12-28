@@ -5,6 +5,7 @@ using PerFi.API.Responses;
 using PerFi.API.Validation;
 using PerFi.Application.Commands;
 using PerFi.Application.Interfaces;
+using PerFi.Domain.Entities;
 
 namespace PerFi.API.Controllers;
 
@@ -23,25 +24,7 @@ public class SnapshotsController(
         var institutions = await institutionService.GetAllInstitutionsAsync(HttpContext.RequestAborted);
         var institutionNameById = institutions.ToDictionary(i => i.Id, i => i.Name);
         
-        var response = snapshots.Select(s => new FinanceSnapshotResponse(
-            s.Id,
-            s.Date,
-            [.. s.AccountBalances.Select(ab => new AccountBalanceResponse(
-                s.Id,
-                new AccountResponse(
-                    ab.Account.Id,
-                    ab.Account.Name,
-                    ab.Account.DisplayOrderInGroup,
-                    new InstitutionIdentityResponse(
-                        ab.Account.InstitutionId,
-                        institutionNameById.GetValueOrDefault(ab.Account.InstitutionId, "Unknown Institution")),
-                    new AccountTypeResponse(
-                        ab.Account.Type.Id,
-                        ab.Account.Type.Name,
-                        ab.Account.Type.DisplayOrderInGroup,
-                        new AccountTypeGroupIdentityResponse(ab.Account.Type.Group.Id, ab.Account.Type.Group.Name, ab.Account.Type.Group.DisplayOrder)),
-                    ab.Account.ExpectedAnnualGrowthPercentage),
-                ab.Balance))]));
+        var response = snapshots.Select(snapshot => ToResponse(snapshot, institutionNameById));
 
         return Ok(response);
     }
@@ -57,28 +40,17 @@ public class SnapshotsController(
         var institutions = await institutionService.GetAllInstitutionsAsync(HttpContext.RequestAborted);
         var institutionNameById = institutions.ToDictionary(i => i.Id, i => i.Name);
 
-        var response = new FinanceSnapshotResponse(
+        return Ok(ToResponse(snapshot, institutionNameById));
+    }
+
+    private static FinanceSnapshotResponse ToResponse(FinanceSnapshot snapshot, IReadOnlyDictionary<int, string> institutionNameById)
+        => new(
             snapshot.Id,
             snapshot.Date,
             [.. snapshot.AccountBalances.Select(ab => new AccountBalanceResponse(
                 snapshot.Id,
-                new AccountResponse(
-                    ab.Account.Id,
-                    ab.Account.Name,
-                    ab.Account.DisplayOrderInGroup,
-                    new InstitutionIdentityResponse(
-                        ab.Account.InstitutionId,
-                        institutionNameById.GetValueOrDefault(ab.Account.InstitutionId, "Unknown Institution")),
-                    new AccountTypeResponse(
-                        ab.Account.Type.Id,
-                        ab.Account.Type.Name,
-                        ab.Account.Type.DisplayOrderInGroup,
-                        new AccountTypeGroupIdentityResponse(ab.Account.Type.Group.Id, ab.Account.Type.Group.Name, ab.Account.Type.Group.DisplayOrder)),
-                    ab.Account.ExpectedAnnualGrowthPercentage),
+                AccountResponses.From(ab.Account, institutionNameById.GetValueOrDefault(ab.Account.InstitutionId, "Unknown Institution")),
                 ab.Balance))]);
-
-        return Ok(response);
-    }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateFinanceSnapshotRequest request)

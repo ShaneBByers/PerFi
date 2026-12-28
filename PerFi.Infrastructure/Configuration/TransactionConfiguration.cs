@@ -14,6 +14,9 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         entity.Property(transaction => transaction.Description)
             .HasMaxLength(200);
 
+        entity.Property(transaction => transaction.CounterpartyName)
+            .HasMaxLength(200);
+
         entity.HasOne(transaction => transaction.TransactionCategory)
             .WithMany(category => category.Transactions)
             .HasForeignKey(transaction => transaction.TransactionCategoryId)
@@ -21,15 +24,9 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
             .IsRequired();
 
         entity.HasOne(transaction => transaction.Account)
-            .WithMany()
+            .WithMany(account => account.Transactions)
             .HasForeignKey(transaction => transaction.AccountId)
             .OnDelete(DeleteBehavior.Cascade)
-            .IsRequired();
-
-        entity.HasOne<ApplicationUser>()
-            .WithMany()
-            .HasForeignKey(transaction => transaction.UserId)
-            .OnDelete(DeleteBehavior.Restrict)
             .IsRequired();
     }
 }

@@ -15,8 +15,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContributionService, ContributionService>();
         services.AddScoped<ITransactionCategoryService, TransactionCategoryService>();
         services.AddScoped<ITransactionCategoryGroupService, TransactionCategoryGroupService>();
-        services.AddScoped<IAccountTypeGroupService, AccountTypeGroupService>();
-        services.AddScoped<IAccountTypeService, AccountTypeService>();
         services.AddScoped<IInstitutionService, InstitutionService>();
         services.AddScoped<ITransactionService, TransactionService>();
         services.AddScoped<IFinanceSnapshotService, FinanceSnapshotService>();
@@ -33,7 +31,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHomeService, HomeService>();
         services.AddScoped<IProgressService, ProgressService>();
         services.AddScoped<IRetirementService, RetirementService>();
-        services.AddScoped<IAccountKindService, AccountKindService>();
 
         return services;
     }

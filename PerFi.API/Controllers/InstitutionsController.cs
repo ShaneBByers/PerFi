@@ -23,17 +23,7 @@ public class InstitutionsController(
             i.Id, 
             i.Name, 
             i.DisplayOrder,
-            [.. i.Accounts.Select(a => new AccountResponse(
-                a.Id, 
-                a.Name,
-                a.DisplayOrderInGroup,
-                new InstitutionIdentityResponse(i.Id, i.Name),
-                new AccountTypeResponse(
-                    a.Type.Id,
-                    a.Type.Name,
-                    a.Type.DisplayOrderInGroup,
-                        new AccountTypeGroupIdentityResponse(a.Type.Group.Id, a.Type.Group.Name, a.Type.Group.DisplayOrder)),
-                a.ExpectedAnnualGrowthPercentage))]));
+            [.. i.Accounts.Select(a => AccountResponses.From(a, i.Name))]));
 
         return Ok(response);
     }
@@ -50,17 +40,7 @@ public class InstitutionsController(
             institution.Id, 
             institution.Name, 
             institution.DisplayOrder,
-            [.. institution.Accounts.Select(a => new AccountResponse(
-                a.Id, 
-                a.Name,
-                a.DisplayOrderInGroup,
-                new InstitutionIdentityResponse(institution.Id, institution.Name),
-                new AccountTypeResponse(
-                    a.Type.Id,
-                    a.Type.Name,
-                    a.Type.DisplayOrderInGroup,
-                        new AccountTypeGroupIdentityResponse(a.Type.Group.Id, a.Type.Group.Name, a.Type.Group.DisplayOrder)),
-                a.ExpectedAnnualGrowthPercentage))]);
+            [.. institution.Accounts.Select(a => AccountResponses.From(a, institution.Name))]);
         return Ok(response);
     }
 

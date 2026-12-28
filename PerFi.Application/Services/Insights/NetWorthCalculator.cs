@@ -42,7 +42,7 @@ internal static class NetWorthCalculator
             ledger.Changes(baseline, ledger.Last),
             [.. shown.Select(index => ledger.Dates[index])],
             groups,
-            [.. Milestones.Levels(ledger, data.Configuration, MilestoneSeries.NetWorth).TakeLast(LatestMilestones)]);
+            [.. Milestones.Levels(ledger, data.Configuration, GoalMeasure.NetWorth).TakeLast(LatestMilestones)]);
     }
 
     public static InvestmentsSummary Investments(FinanceData data, EntryRange range)

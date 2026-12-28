@@ -13,62 +13,25 @@ internal class AccountRepository(
 {
     public async Task<IReadOnlyList<Account>> GetAllAccountsAsync(CancellationToken cancellationToken = default)
     {
-        return await dbContext.Accounts
+        var entities = await dbContext.Accounts
             .AsNoTracking()
             .Where(a => a.Institution!.UserId == currentUserService.UserId)
-            .Include(a => a.AccountType)
-                .ThenInclude(t => t.AccountTypeGroup)
             .OrderBy(a => a.InstitutionId)
-            .ThenBy(a => a.DisplayOrderInGroup)
+            .ThenBy(a => a.DisplayOrder)
             .ThenBy(a => a.Name)
             .ThenBy(a => a.Id)
-            .Select(a => new Account(
-                a.Id,
-                a.Name,
-                new AccountType(
-                    a.AccountType.Id,
-                    a.AccountType.Name,
-                    new AccountTypeGroup(a.AccountType.AccountTypeGroup.Id, a.AccountType.AccountTypeGroup.Name)
-                    {
-                        DisplayOrder = a.AccountType.AccountTypeGroup.DisplayOrder
-                    })
-                {
-                    DisplayOrderInGroup = a.AccountType.DisplayOrderInGroup
-                },
-                a.InstitutionId)
-            {
-                DisplayOrderInGroup = a.DisplayOrderInGroup,
-                ExpectedAnnualGrowthPercentage = a.ExpectedAnnualGrowthPercentage
-            })
             .ToListAsync(cancellationToken);
+
+        return [.. entities.Select(entity => entity.ToDomain())];
     }
 
     public async Task<Account?> GetAccountByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         var accountEntity = await dbContext.Accounts
             .AsNoTracking()
-            .Include(a => a.AccountType)
-                .ThenInclude(t => t.AccountTypeGroup)
             .FirstOrDefaultAsync(a => a.Id == id && a.Institution!.UserId == currentUserService.UserId, cancellationToken);
 
-        if (accountEntity == null)
-            return null;
-
-        var group = new AccountTypeGroup(accountEntity.AccountType.AccountTypeGroup.Id, accountEntity.AccountType.AccountTypeGroup.Name)
-        {
-            DisplayOrder = accountEntity.AccountType.AccountTypeGroup.DisplayOrder
-        };
-
-        var type = new AccountType(accountEntity.AccountType.Id, accountEntity.AccountType.Name, group)
-        {
-            DisplayOrderInGroup = accountEntity.AccountType.DisplayOrderInGroup
-        };
-
-        return new Account(accountEntity.Id, accountEntity.Name, type, accountEntity.InstitutionId)
-        {
-            DisplayOrderInGroup = accountEntity.DisplayOrderInGroup,
-            ExpectedAnnualGrowthPercentage = accountEntity.ExpectedAnnualGrowthPercentage
-        };
+        return accountEntity?.ToDomain();
     }
 
     public async Task<Result<int>> AddAccountAsync(Account account, int institutionId, CancellationToken cancellationToken = default)
@@ -79,25 +42,17 @@ internal class AccountRepository(
         if (institution == null)
             return Result<int>.Failure($"Institution with ID '{institutionId}' does not exist.");
 
-        var accountType = await dbContext.AccountTypes
-            .FirstOrDefaultAsync(at => at.Id == account.Type.Id, cancellationToken);
-
-        if (accountType == null)
-            return Result<int>.Failure($"Account type with ID '{account.Type.Id}' does not exist.");
-
         var nextDisplayOrder = await dbContext.Accounts
             .Where(accountEntity => accountEntity.InstitutionId == institution.Id)
-            .Select(accountEntity => (int?)accountEntity.DisplayOrderInGroup)
+            .Select(accountEntity => (int?)accountEntity.DisplayOrder)
             .MaxAsync(cancellationToken) ?? 0;
 
         var newAccount = new AccountEntity
         {
             Name = account.Name,
-            DisplayOrderInGroup = nextDisplayOrder + 1,
-            UserId = currentUserService.UserId,
+            DisplayOrder = nextDisplayOrder + 1,
             InstitutionId = institution.Id,
-            AccountTypeId = accountType.Id,
-            AccountType = accountType,
+            Kind = account.Kind,
             ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage
         };
 
@@ -112,7 +67,6 @@ internal class AccountRepository(
     public async Task<Result> UpdateAccountAsync(Account account, int institutionId, CancellationToken cancellationToken = default)
     {
         var accountEntity = await dbContext.Accounts
-            .Include(a => a.AccountType)
             .FirstOrDefaultAsync(a => a.Id == account.Id && a.Institution!.UserId == currentUserService.UserId, cancellationToken);
 
         if (accountEntity is null)
@@ -124,25 +78,18 @@ internal class AccountRepository(
         if (institution is null)
             return Result.Failure($"Institution with ID '{institutionId}' does not exist.");
 
-        var accountType = await dbContext.AccountTypes
-            .FirstOrDefaultAsync(at => at.Id == account.Type.Id, cancellationToken);
-
-        if (accountType is null)
-            return Result.Failure($"Account type with ID '{account.Type.Id}' does not exist.");
-
         if (accountEntity.InstitutionId != institution.Id)
         {
             var nextDisplayOrder = await dbContext.Accounts
                 .Where(a => a.InstitutionId == institution.Id)
-                .Select(a => (int?)a.DisplayOrderInGroup)
+                .Select(a => (int?)a.DisplayOrder)
                 .MaxAsync(cancellationToken) ?? 0;
 
-            accountEntity.DisplayOrderInGroup = nextDisplayOrder + 1;
+            accountEntity.DisplayOrder = nextDisplayOrder + 1;
         }
 
         accountEntity.Name = account.Name;
-        accountEntity.AccountType = accountType;
-        accountEntity.AccountTypeId = accountType.Id;
+        accountEntity.Kind = account.Kind;
         accountEntity.InstitutionId = institution.Id;
         accountEntity.ExpectedAnnualGrowthPercentage = account.ExpectedAnnualGrowthPercentage;
 
@@ -191,7 +138,7 @@ internal class AccountRepository(
 
         for (var index = 0; index < normalizedIds.Count; index++)
         {
-            entitiesById[normalizedIds[index]].DisplayOrderInGroup = index + 1;
+            entitiesById[normalizedIds[index]].DisplayOrder = index + 1;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

@@ -12,7 +12,7 @@ public class UpdateFormCalculatorTests
     private const int Retirement = 1, Loan = 2, Hysa = 3;
 
     private static Sample Basic() => new Sample()
-        .Account(Retirement, "401k").Account(Loan, "Car Loan").Account(Hysa, "Savings")
+        .Account(Retirement, AccountKind.Plan401k).Account(Loan, AccountKind.Loan).Account(Hysa, AccountKind.Savings)
         .Salary("2026-01-01", 130000)
         .Plan(Retirement, "2026-01-01", perPayCycle: 100)
         .Plan(Hysa, "2026-01-01", perPayCycle: 50)
@@ -82,7 +82,7 @@ public class UpdateFormCalculatorTests
     [Fact]
     public void FirstEverEntry_HasNoPreviousBalances()
     {
-        var sample = new Sample().Account(Retirement, "401k");
+        var sample = new Sample().Account(Retirement, AccountKind.Plan401k);
 
         var form = UpdateFormCalculator.Calculate(sample.Build(), null, DraftSource.LastEntry);
 

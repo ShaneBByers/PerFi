@@ -171,7 +171,7 @@ public sealed class TransactionsControllerTests
     private sealed class RecordingAccountService : IAccountService
     {
         public Task<IReadOnlyList<Account>> GetAllAccountsAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<Account>>([new Account(1, "Test Account", new AccountType(1, "Checking", new AccountTypeGroup(1, "Assets")), 1)]);
+            => Task.FromResult<IReadOnlyList<Account>>([new Account(1, "Test Account", AccountKind.Checking, 1)]);
 
         public Task<Account?> GetAccountByIdAsync(int id, CancellationToken cancellationToken = default)
             => Task.FromResult<Account?>(null);

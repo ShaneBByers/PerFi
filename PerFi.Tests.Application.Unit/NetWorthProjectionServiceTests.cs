@@ -61,9 +61,7 @@ public class NetWorthProjectionServiceTests
     {
         var (accountsMock, snapshotsMock, contributionsMock, plansMock, salaryProgressionsMock, userConfigurationMock) = CreateMocks();
 
-        var group = new AccountTypeGroup(1, "Assets");
-        var type = new AccountType(1, "Checking", group);
-        var account = new Account(1, "Test Account", type, 1) { ExpectedAnnualGrowthPercentage = 5m };
+        var account = new Account(1, "Test Account", AccountKind.Checking, 1) { ExpectedAnnualGrowthPercentage = 5m };
 
         userConfigurationMock.Setup(r => r.GetUserConfigurationAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserConfiguration(new DateOnly(1990, 1, 1), PayCycleType.Monthly, new DateOnly(2026, 1, 1), 3m, 2m, 65));

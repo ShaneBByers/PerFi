@@ -27,19 +27,34 @@ public sealed class TransactionCategoryRepositoryTests
         return options;
     }
 
-    private static TransactionCategoryGroupEntity SeedGroup(PerFiDbContext dbContext, int id = 1)
+    private static TransactionCategoryGroupEntity SeedGroup(
+        PerFiDbContext dbContext,
+        int id = 1,
+        string name = "Expenses",
+        string userId = FakeCurrentUserService.DefaultUserId)
     {
         var group = new TransactionCategoryGroupEntity
         {
             Id = id,
-            Name = "Expenses",
-            UserId = FakeCurrentUserService.DefaultUserId,
-            DisplayOrder = 1,
+            Name = name,
+            UserId = userId,
+            DisplayOrder = id,
             TransactionCategories = []
         };
         dbContext.TransactionCategoryGroups.Add(group);
         return group;
     }
+
+    private static void SeedCategory(PerFiDbContext dbContext, TransactionCategoryGroupEntity group, int id, string name, int displayOrder)
+        => dbContext.TransactionCategories.Add(new TransactionCategoryEntity
+        {
+            Id = id,
+            Name = name,
+            DisplayOrderInGroup = displayOrder,
+            TransactionCategoryGroupId = group.Id,
+            TransactionCategoryGroup = group,
+            Transactions = []
+        });
 
     [Fact]
     public async Task AddTransactionCategoryAsync_WithMissingGroup_ReturnsFailure()
@@ -84,25 +99,8 @@ public sealed class TransactionCategoryRepositoryTests
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
             dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
-            var group = new TransactionCategoryGroupEntity
-            {
-                Id = 1,
-                Name = "Other Group",
-                UserId = "other-user",
-                DisplayOrder = 1,
-                TransactionCategories = []
-            };
-            dbContext.TransactionCategoryGroups.Add(group);
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 1,
-                Name = "Other Category",
-                UserId = "other-user",
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
+            var group = SeedGroup(dbContext, name: "Other Group", userId: "other-user");
+            SeedCategory(dbContext, group, 1, "Other Category", 1);
             return Task.CompletedTask;
         });
 
@@ -112,6 +110,28 @@ public sealed class TransactionCategoryRepositoryTests
         var result = await repository.GetTransactionCategoryByIdAsync(1);
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ListingAndDeleting_IgnoreAnotherUsersCategories()
+    {
+        var options = await CreateSeededOptionsAsync(dbContext =>
+        {
+            dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
+            SeedCategory(dbContext, SeedGroup(dbContext), 1, "Mine", 1);
+            SeedCategory(dbContext, SeedGroup(dbContext, 2, "Other Group", "other-user"), 2, "Theirs", 1);
+            return Task.CompletedTask;
+        });
+
+        await using var dbContext = new PerFiDbContext(options);
+        var repository = new TransactionCategoryRepository(dbContext, new FakeCurrentUserService());
+
+        var categories = await repository.GetAllTransactionCategoriesAsync();
+        var deleted = await repository.DeleteTransactionCategoryAsync(2);
+
+        Assert.Equal("Mine", Assert.Single(categories).Name);
+        Assert.True(deleted.IsFailure);
+        Assert.Equal(2, await dbContext.TransactionCategories.CountAsync());
     }
 
     [Fact]
@@ -139,17 +159,7 @@ public sealed class TransactionCategoryRepositoryTests
     {
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var group = SeedGroup(dbContext);
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 1,
-                Name = "Groceries",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
+            SeedCategory(dbContext, SeedGroup(dbContext), 1, "Groceries", 1);
             return Task.CompletedTask;
         });
 
@@ -170,17 +180,7 @@ public sealed class TransactionCategoryRepositoryTests
     {
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var group = SeedGroup(dbContext);
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 1,
-                Name = "Groceries",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
+            SeedCategory(dbContext, SeedGroup(dbContext), 1, "Groceries", 1);
             return Task.CompletedTask;
         });
 
@@ -215,26 +215,8 @@ public sealed class TransactionCategoryRepositoryTests
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
             var group = SeedGroup(dbContext);
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 1,
-                Name = "Groceries",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 2,
-                Name = "Rent",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 2,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
+            SeedCategory(dbContext, group, 1, "Groceries", 1);
+            SeedCategory(dbContext, group, 2, "Rent", 2);
             return Task.CompletedTask;
         });
 
@@ -253,15 +235,8 @@ public sealed class TransactionCategoryRepositoryTests
     {
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            SeedGroup(dbContext, 1);
-            dbContext.TransactionCategoryGroups.Add(new TransactionCategoryGroupEntity
-            {
-                Id = 2,
-                Name = "Income",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrder = 2,
-                TransactionCategories = []
-            });
+            SeedGroup(dbContext);
+            SeedGroup(dbContext, 2, "Income");
             return Task.CompletedTask;
         });
 
@@ -282,36 +257,8 @@ public sealed class TransactionCategoryRepositoryTests
     {
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var group = SeedGroup(dbContext, 1);
-            var otherGroup = new TransactionCategoryGroupEntity
-            {
-                Id = 2,
-                Name = "Income",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrder = 2,
-                TransactionCategories = []
-            };
-            dbContext.TransactionCategoryGroups.Add(otherGroup);
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 1,
-                Name = "Groceries",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 1,
-                TransactionCategoryGroup = group,
-                Transactions = []
-            });
-            dbContext.TransactionCategories.Add(new TransactionCategoryEntity
-            {
-                Id = 2,
-                Name = "Paycheck",
-                UserId = FakeCurrentUserService.DefaultUserId,
-                DisplayOrderInGroup = 1,
-                TransactionCategoryGroupId = 2,
-                TransactionCategoryGroup = otherGroup,
-                Transactions = []
-            });
+            SeedCategory(dbContext, SeedGroup(dbContext), 1, "Groceries", 1);
+            SeedCategory(dbContext, SeedGroup(dbContext, 2, "Income"), 2, "Paycheck", 1);
             return Task.CompletedTask;
         });
 

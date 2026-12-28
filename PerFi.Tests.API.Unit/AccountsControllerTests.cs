@@ -32,7 +32,8 @@ public sealed class AccountsControllerTests
         var response = Assert.IsAssignableFrom<IEnumerable<PerFi.API.Responses.AccountResponse>>(ok.Value);
         var account = Assert.Single(response);
 
-        Assert.Equal(7, account.DisplayOrderInGroup);
+        Assert.Equal(7, account.DisplayOrder);
+        Assert.Equal(AccountKind.Checking, account.Kind);
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public sealed class AccountsControllerTests
     [Fact]
     public async Task Get_WhenInstitutionMissing_ReturnsNotFound()
     {
-        var accountService = new RecordingAccountService { AccountToReturn = new Account(1, "Checking", BuildAccountType(), 99) };
+        var accountService = new RecordingAccountService { AccountToReturn = new Account(1, "Checking", AccountKind.Checking, 99) };
         var institutionService = new RecordingInstitutionService { InstitutionByIdToReturn = null };
         var controller = CreateController(accountService, institutionService);
 
@@ -61,7 +62,7 @@ public sealed class AccountsControllerTests
     [Fact]
     public async Task Get_WhenFound_ReturnsOk()
     {
-        var accountService = new RecordingAccountService { AccountToReturn = new Account(1, "Checking", BuildAccountType(), 99) };
+        var accountService = new RecordingAccountService { AccountToReturn = new Account(1, "Checking", AccountKind.Checking, 99) };
         var institutionService = new RecordingInstitutionService { InstitutionByIdToReturn = new Institution(99, "First Bank", []) };
         var controller = CreateController(accountService, institutionService);
 
@@ -77,7 +78,7 @@ public sealed class AccountsControllerTests
     {
         var controller = CreateController(new RecordingAccountService(), new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("   ", 1, 1, 0m));
+        var result = await controller.Create(new CreateAccountRequest("   ", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -88,7 +89,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { CreateResult = Result<Account>.Failure("nope") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("Checking", 1, 1, 0m));
+        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -96,10 +97,10 @@ public sealed class AccountsControllerTests
     [Fact]
     public async Task Create_WhenSuccessful_ReturnsCreatedAtAction()
     {
-        var accountService = new RecordingAccountService { CreateResult = Result<Account>.Success(new Account(5, "Checking", BuildAccountType(), 1)) };
+        var accountService = new RecordingAccountService { CreateResult = Result<Account>.Success(new Account(5, "Checking", AccountKind.Checking, 1)) };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Create(new CreateAccountRequest("Checking", 1, 1, 0m));
+        var result = await controller.Create(new CreateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
 
         var created = Assert.IsType<CreatedAtActionResult>(result);
         Assert.Equal(nameof(AccountsController.Get), created.ActionName);
@@ -110,7 +111,7 @@ public sealed class AccountsControllerTests
     {
         var controller = CreateController(new RecordingAccountService(), new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("   ", 1, 1, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("   ", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -121,7 +122,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Failure("Account with ID '1' not found.") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, 1, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<NotFoundObjectResult>(result);
     }
@@ -132,7 +133,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Failure("Account name is required.") };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, 1, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -143,7 +144,7 @@ public sealed class AccountsControllerTests
         var accountService = new RecordingAccountService { UpdateResult = Result.Success() };
         var controller = CreateController(accountService, new RecordingInstitutionService());
 
-        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, 1, 0m));
+        var result = await controller.Update(1, new UpdateAccountRequest("Checking", 1, AccountKind.Checking, 0m));
 
         Assert.IsType<NoContentResult>(result);
     }
@@ -183,12 +184,6 @@ public sealed class AccountsControllerTests
         Assert.Equal([3, 1, 2], accountService.LastReorderCommand!.OrderedAccountIds);
     }
 
-    private static AccountType BuildAccountType()
-        => new AccountType(1, "Checking", new AccountTypeGroup(1, "Assets"))
-        {
-            DisplayOrderInGroup = 2
-        };
-
     private sealed class RecordingAccountService : IAccountService
     {
         public ReorderAccountCommand? LastReorderCommand { get; private set; }
@@ -199,9 +194,9 @@ public sealed class AccountsControllerTests
 
         public Task<IReadOnlyList<Account>> GetAllAccountsAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<Account>>([
-                new Account(1, "Checking", BuildAccountType(), 99)
+                new Account(1, "Checking", AccountKind.Checking, 99)
                 {
-                    DisplayOrderInGroup = 7
+                    DisplayOrder = 7
                 }]);
 
         public Task<Account?> GetAccountByIdAsync(int id, CancellationToken cancellationToken = default)

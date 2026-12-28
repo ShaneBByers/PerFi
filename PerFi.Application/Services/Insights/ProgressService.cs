@@ -1,11 +1,12 @@
 using PerFi.Application.Interfaces;
+using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Insights;
 
 namespace PerFi.Application.Services.Insights;
 
 internal class ProgressService(FinanceDataLoader loader) : IProgressService
 {
-    public async Task<MilestoneSummary> GetMilestonesAsync(MilestoneSeries series, CancellationToken cancellationToken = default)
+    public async Task<MilestoneSummary> GetMilestonesAsync(GoalMeasure series, CancellationToken cancellationToken = default)
         => ProgressCalculator.Milestones(await loader.LoadAsync(cancellationToken), series);
 
     public async Task<UpcomingSummary> GetUpcomingAsync(CancellationToken cancellationToken = default)

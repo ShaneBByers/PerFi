@@ -13,8 +13,6 @@ public sealed class ExportBackupOperation(
     ConsoleCurrentUserService currentUser,
     IUserConfigurationService userConfigurationService,
     ISalaryProgressionService salaryProgressionService,
-    IAccountTypeGroupService accountTypeGroupService,
-    IAccountTypeService accountTypeService,
     IInstitutionService institutionService,
     IAccountContributionPlanService accountContributionPlanService,
     IFinanceSnapshotService financeSnapshotService,
@@ -40,8 +38,6 @@ public sealed class ExportBackupOperation(
         System.Console.WriteLine($"Output path: {resolvedPath}");
         System.Console.WriteLine();
 
-        var accountTypeGroups = await accountTypeGroupService.GetAllAccountTypeGroupsAsync(cancellationToken);
-        var accountTypes = await accountTypeService.GetAllAccountTypesAsync(cancellationToken);
         var institutions = await institutionService.GetAllInstitutionsAsync(cancellationToken);
         var snapshots = await financeSnapshotService.GetAllSnapshotsAsync(cancellationToken);
         var categoryGroups = await transactionCategoryGroupService.GetAllTransactionCategoryGroupsAsync(cancellationToken);
@@ -69,7 +65,6 @@ public sealed class ExportBackupOperation(
             username,
             BuildUserConfiguration(userConfiguration),
             BuildSalaryProgressions(salaryProgressions),
-            BuildAccountTypeGroups(accountTypeGroups, accountTypes),
             BuildInstitutions(institutions, contributionPlansByAccountId),
             BuildFinanceSnapshots(snapshots, accountLookup),
             BuildTransactionCategoryGroups(categoryGroups, categories),
@@ -85,7 +80,6 @@ public sealed class ExportBackupOperation(
         System.Console.WriteLine("Export summary");
         System.Console.WriteLine($"User configuration: {(userConfiguration is null ? "none" : "1")}");
         System.Console.WriteLine($"Salary progressions: {salaryProgressions.Count}");
-        System.Console.WriteLine($"Account type groups: {accountTypeGroups.Count}");
         System.Console.WriteLine($"Institutions: {institutions.Count}");
         System.Console.WriteLine($"Snapshots: {snapshots.Count}");
         System.Console.WriteLine($"Transaction category groups: {categoryGroups.Count}");
@@ -111,16 +105,6 @@ public sealed class ExportBackupOperation(
         return lookup;
     }
 
-    private static IReadOnlyList<BackupAccountTypeGroup> BuildAccountTypeGroups(
-        IReadOnlyList<AccountTypeGroup> accountTypeGroups,
-        IReadOnlyList<AccountType> accountTypes)
-        => [.. accountTypeGroups.Select(group => new BackupAccountTypeGroup(
-            group.Name,
-            group.DisplayOrder,
-            [.. accountTypes
-                .Where(type => type.Group.Id == group.Id)
-                .Select(type => new BackupAccountType(type.Name, type.DisplayOrderInGroup))]))];
-
     private static BackupUserConfiguration? BuildUserConfiguration(UserConfiguration? userConfiguration)
         => userConfiguration is null
             ? null
@@ -145,9 +129,8 @@ public sealed class ExportBackupOperation(
             institution.DisplayOrder,
             [.. institution.Accounts.Select(account => new BackupAccount(
                 account.Name,
-                account.DisplayOrderInGroup,
-                account.Type.Group.Name,
-                account.Type.Name,
+                account.DisplayOrder,
+                account.Kind.ToString(),
                 account.ExpectedAnnualGrowthPercentage,
                 BuildAccountContributionPlans(contributionPlansByAccountId[account.Id])))]))];
 

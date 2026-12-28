@@ -22,16 +22,10 @@ public sealed class AccountContributionPlanRepositoryTests
         await setupContext.Database.EnsureCreatedAsync();
         setupContext.Users.Add(new ApplicationUser { Id = FakeCurrentUserService.DefaultUserId, UserName = "test-user" });
 
-        var accountTypeGroup = new AccountTypeGroupEntity { Name = "Assets", UserId = FakeCurrentUserService.DefaultUserId, AccountTypes = [] };
-        var accountType = new AccountTypeEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, AccountTypeGroup = accountTypeGroup, Accounts = [] };
-        accountTypeGroup.AccountTypes.Add(accountType);
         var institution = new InstitutionEntity { Name = "Bank", UserId = FakeCurrentUserService.DefaultUserId, Accounts = [] };
-        var account = new AccountEntity { Name = "Account", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = accountType };
+        var account = new AccountEntity { Name = "Account", Institution = institution, Kind = AccountKind.Checking };
         institution.Accounts.Add(account);
-        accountType.Accounts.Add(account);
 
-        setupContext.AccountTypeGroups.Add(accountTypeGroup);
-        setupContext.AccountTypes.Add(accountType);
         setupContext.Institutions.Add(institution);
         setupContext.Accounts.Add(account);
         await setupContext.SaveChangesAsync();

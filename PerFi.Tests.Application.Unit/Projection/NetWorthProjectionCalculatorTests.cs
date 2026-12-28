@@ -7,11 +7,8 @@ namespace PerFi.Tests.Application.Unit.Projection;
 
 public class NetWorthProjectionCalculatorTests
 {
-    private static readonly AccountTypeGroup Group = new(1, "Assets");
-    private static readonly AccountType Type = new(1, "Brokerage", Group);
-
     private static Account CreateAccount(decimal expectedAnnualGrowthPercentage)
-        => new(1, "Test Account", Type, 1) { ExpectedAnnualGrowthPercentage = expectedAnnualGrowthPercentage };
+        => new(1, "Test Account", AccountKind.Brokerage, 1) { ExpectedAnnualGrowthPercentage = expectedAnnualGrowthPercentage };
 
     private static FinanceSnapshot CreateSnapshot(Account account, DateOnly date, decimal balance)
         => new(date, [new AccountBalance(account, balance)]);

@@ -12,7 +12,7 @@ internal sealed class AccountBalanceConfiguration : IEntityTypeConfiguration<Acc
             .HasColumnType("decimal(18,2)");
 
         entity.HasOne(balance => balance.Account)
-            .WithMany()
+            .WithMany(account => account.AccountBalances)
             .HasForeignKey(balance => balance.AccountId)
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired();
@@ -23,10 +23,7 @@ internal sealed class AccountBalanceConfiguration : IEntityTypeConfiguration<Acc
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired();
 
-        entity.HasOne<ApplicationUser>()
-            .WithMany()
-            .HasForeignKey(balance => balance.UserId)
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired();
+        entity.HasIndex(balance => new { balance.FinanceSnapshotId, balance.AccountId })
+            .IsUnique();
     }
 }

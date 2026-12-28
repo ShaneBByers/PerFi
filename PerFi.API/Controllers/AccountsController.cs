@@ -23,19 +23,7 @@ public class AccountsController(
         var institutions = await institutionService.GetAllInstitutionsAsync(HttpContext.RequestAborted);
         var institutionNameById = institutions.ToDictionary(i => i.Id, i => i.Name);
 
-        var response = accounts.Select(a => new AccountResponse(
-            a.Id, 
-            a.Name,
-            a.DisplayOrderInGroup,
-            new InstitutionIdentityResponse(
-                a.InstitutionId,
-                institutionNameById.GetValueOrDefault(a.InstitutionId, "Unknown Institution")),
-            new AccountTypeResponse(
-                a.Type.Id,
-                a.Type.Name,
-                a.Type.DisplayOrderInGroup,
-                new AccountTypeGroupIdentityResponse(a.Type.Group.Id, a.Type.Group.Name, a.Type.Group.DisplayOrder)),
-            a.ExpectedAnnualGrowthPercentage));
+        var response = accounts.Select(a => AccountResponses.From(a, institutionNameById.GetValueOrDefault(a.InstitutionId, "Unknown Institution")));
         return Ok(response);
     }
 
@@ -51,28 +39,17 @@ public class AccountsController(
         if (institution is null)
             return NotFound(new { error = $"No institution found with ID '{account.InstitutionId}'." });
 
-        var response = new AccountResponse(
-            account.Id, 
-            account.Name,
-            account.DisplayOrderInGroup,
-            new InstitutionIdentityResponse(account.InstitutionId, institution.Name),
-            new AccountTypeResponse(
-                account.Type.Id,
-                account.Type.Name,
-                account.Type.DisplayOrderInGroup,
-                new AccountTypeGroupIdentityResponse(account.Type.Group.Id, account.Type.Group.Name, account.Type.Group.DisplayOrder)),
-            account.ExpectedAnnualGrowthPercentage);
-        return Ok(response);
+        return Ok(AccountResponses.From(account, institution.Name));
     }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateAccountRequest request)
     {
-        var validationErrors = RequestValidator.ValidateCreateAccountRequest(request.AccountName, request.InstitutionId, request.AccountTypeId, request.ExpectedAnnualGrowthPercentage);
+        var validationErrors = RequestValidator.ValidateCreateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage);
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.AccountTypeId, request.ExpectedAnnualGrowthPercentage);
+        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage);
         var result = await accountService.CreateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)
@@ -89,11 +66,11 @@ public class AccountsController(
     [HttpPut("{id}")]
     public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateAccountRequest request)
     {
-        var validationErrors = RequestValidator.ValidateUpdateAccountRequest(request.AccountName, request.InstitutionId, request.AccountTypeId, request.ExpectedAnnualGrowthPercentage);
+        var validationErrors = RequestValidator.ValidateUpdateAccountRequest(request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage);
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.AccountTypeId, request.ExpectedAnnualGrowthPercentage);
+        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.Kind, request.ExpectedAnnualGrowthPercentage);
         var result = await accountService.UpdateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)

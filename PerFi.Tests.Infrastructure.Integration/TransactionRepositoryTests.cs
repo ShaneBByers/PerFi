@@ -32,22 +32,6 @@ public sealed class TransactionRepositoryTests
         string userId = FakeCurrentUserService.DefaultUserId,
         string namePrefix = "")
     {
-        var accountTypeGroup = new AccountTypeGroupEntity
-        {
-            Name = $"{namePrefix}Assets",
-            UserId = userId,
-            AccountTypes = []
-        };
-
-        var accountType = new AccountTypeEntity
-        {
-            Name = $"{namePrefix}Checking",
-            UserId = userId,
-            AccountTypeGroup = accountTypeGroup,
-            Accounts = []
-        };
-        accountTypeGroup.AccountTypes.Add(accountType);
-
         var institution = new InstitutionEntity
         {
             Name = $"{namePrefix}Bank",
@@ -58,12 +42,10 @@ public sealed class TransactionRepositoryTests
         var account = new AccountEntity
         {
             Name = $"{namePrefix}Account",
-            UserId = userId,
             Institution = institution,
-            AccountType = accountType
+            Kind = AccountKind.Checking
         };
         institution.Accounts.Add(account);
-        accountType.Accounts.Add(account);
 
         var categoryGroup = new TransactionCategoryGroupEntity
         {
@@ -76,14 +58,11 @@ public sealed class TransactionRepositoryTests
         var category = new TransactionCategoryEntity
         {
             Name = $"{namePrefix}Groceries",
-            UserId = userId,
             DisplayOrderInGroup = 1,
             TransactionCategoryGroup = categoryGroup
         };
         categoryGroup.TransactionCategories.Add(category);
 
-        dbContext.AccountTypeGroups.Add(accountTypeGroup);
-        dbContext.AccountTypes.Add(accountType);
         dbContext.Institutions.Add(institution);
         dbContext.Accounts.Add(account);
         dbContext.TransactionCategoryGroups.Add(categoryGroup);
@@ -109,7 +88,6 @@ public sealed class TransactionRepositoryTests
                 Date = new DateOnly(2026, 1, 2),
                 CounterpartyName = "Mine",
                 Amount = 10m,
-                UserId = FakeCurrentUserService.DefaultUserId,
                 TransactionCategory = myCategory,
                 Account = myAccount
             });
@@ -121,7 +99,6 @@ public sealed class TransactionRepositoryTests
                 Date = new DateOnly(2026, 1, 3),
                 CounterpartyName = "Theirs",
                 Amount = 99m,
-                UserId = "other-user",
                 TransactionCategory = otherCategory,
                 Account = otherAccount
             });
@@ -151,7 +128,6 @@ public sealed class TransactionRepositoryTests
                 Date = new DateOnly(2026, 1, 1),
                 CounterpartyName = "Other Transaction",
                 Amount = 5m,
-                UserId = "other-user",
                 TransactionCategory = otherCategory,
                 Account = otherAccount
             });
@@ -252,6 +228,35 @@ public sealed class TransactionRepositoryTests
     }
 
     [Fact]
+    public async Task AddTransactionAsync_WithAnotherUsersAccountOrCategory_ReturnsFailure()
+    {
+        int accountId = 0, categoryId = 0, otherAccountId = 0, otherCategoryId = 0;
+        var options = await CreateSeededOptionsAsync(dbContext =>
+        {
+            var (account, category) = SeedBaseGraph(dbContext);
+            dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
+            var (otherAccount, otherCategory) = SeedBaseGraph(dbContext, "other-user", "Other ");
+            dbContext.SaveChangesAsync().GetAwaiter().GetResult();
+            (accountId, categoryId) = (account.Id, category.Id);
+            (otherAccountId, otherCategoryId) = (otherAccount.Id, otherCategory.Id);
+            return Task.CompletedTask;
+        });
+
+        await using var dbContext = new PerFiDbContext(options);
+        var repository = new TransactionRepository(dbContext, new FakeCurrentUserService());
+        var date = new DateOnly(2026, 2, 1);
+
+        var onTheirAccount = await repository.AddTransactionAsync(
+            new Transaction(date, "Store", 1m, CreateDomainCategory(categoryId), otherAccountId));
+        var inTheirCategory = await repository.AddTransactionAsync(
+            new Transaction(date, "Store", 1m, CreateDomainCategory(otherCategoryId), accountId));
+
+        Assert.True(onTheirAccount.IsFailure);
+        Assert.True(inTheirCategory.IsFailure);
+        Assert.Empty(await dbContext.Transactions.ToListAsync());
+    }
+
+    [Fact]
     public async Task UpdateTransactionAsync_WhenMissing_ReturnsFailure()
     {
         int accountId = 0;
@@ -297,7 +302,6 @@ public sealed class TransactionRepositoryTests
                 CounterpartyName = "Old",
                 Amount = 2m,
                 Description = "Old description",
-                UserId = FakeCurrentUserService.DefaultUserId,
                 TransactionCategory = category,
                 Account = account
             });
@@ -360,7 +364,6 @@ public sealed class TransactionRepositoryTests
                 Date = new DateOnly(2026, 1, 1),
                 CounterpartyName = "Delete Me",
                 Amount = 11m,
-                UserId = FakeCurrentUserService.DefaultUserId,
                 TransactionCategory = category,
                 Account = account
             });

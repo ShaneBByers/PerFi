@@ -11,7 +11,7 @@ public class NetWorthCalculatorTests
     private const int Retirement = 1, Mortgage = 2, Ira = 3;
 
     private static FinanceData Data() => new Sample()
-        .Account(Retirement, "401k", "Work 401k").Account(Mortgage, "Mortgage").Account(Ira, "IRA")
+        .Account(Retirement, AccountKind.Plan401k, "Work 401k").Account(Mortgage, AccountKind.Mortgage).Account(Ira, AccountKind.IRA)
         .Entry("2026-01-09", (Retirement, 40_000), (Mortgage, -100_000), (Ira, 0))
         .Entry("2026-01-23", (Retirement, 60_000), (Ira, 500))
         .Entry("2026-02-06", (Retirement, 61_000), (Mortgage, -99_000))
@@ -44,7 +44,7 @@ public class NetWorthCalculatorTests
         var summary = NetWorthCalculator.Investments(Data(), Range("all"));
 
         Assert.Equal(61_500, summary.Invested);
-        Assert.Equal([AccountKind.Plan401k, AccountKind.Ira], summary.Kinds.Select(k => k.Kind));
+        Assert.Equal([AccountKind.Plan401k, AccountKind.IRA], summary.Kinds.Select(k => k.Kind));
         Assert.Equal(500, summary.Kinds[1].Change.You);
         Assert.Equal(0, summary.Kinds[1].Change.Market);
         Assert.Equal(21_000, summary.Kinds[0].Change.Market);
@@ -68,13 +68,13 @@ public class NetWorthCalculatorTests
     public void Milestones_ReportLevelsPassedAndEstimateTheNext()
     {
         var data = new Sample()
-            .Account(Retirement, "401k")
+            .Account(Retirement, AccountKind.Plan401k)
             .Entry("2026-01-09", (Retirement, 20_000))
             .Entry("2026-01-23", (Retirement, 30_000))
             .Entry("2026-02-06", (Retirement, 40_000))
             .Build();
 
-        var levels = Milestones.Levels(new Ledger(data), data.Configuration, MilestoneSeries.Invested);
+        var levels = Milestones.Levels(new Ledger(data), data.Configuration, GoalMeasure.AllInvestments);
 
         Assert.Collection(levels,
             first => { Assert.Equal(25_000, first.Level); Assert.Equal(Day("2026-01-23"), first.Date); Assert.Equal(29, first.Age); Assert.False(first.IsEstimate); },
@@ -84,12 +84,12 @@ public class NetWorthCalculatorTests
     [Fact]
     public void Milestones_WhenFalling_HaveNoEstimate()
     {
-        var data = new Sample().Account(Retirement, "401k")
+        var data = new Sample().Account(Retirement, AccountKind.Plan401k)
             .Entry("2026-01-09", (Retirement, 40_000))
             .Entry("2026-01-23", (Retirement, 30_000))
             .Build();
 
-        Assert.Empty(Milestones.Levels(new Ledger(data), data.Configuration, MilestoneSeries.Invested));
+        Assert.Empty(Milestones.Levels(new Ledger(data), data.Configuration, GoalMeasure.AllInvestments));
     }
 
     [Fact]

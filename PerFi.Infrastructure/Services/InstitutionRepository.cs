@@ -13,106 +13,26 @@ internal class InstitutionRepository(
 {
     public async Task<IReadOnlyList<Institution>> GetAllInstitutionsAsync(CancellationToken cancellationToken = default)
     {
-        var institutionEntities = await dbContext.Institutions
+        var entities = await dbContext.Institutions
             .AsNoTracking()
             .Where(i => i.UserId == currentUserService.UserId)
+            .Include(i => i.Accounts)
             .OrderBy(i => i.DisplayOrder)
             .ThenBy(i => i.Name)
             .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
 
-        var accountTypeGroupRows = await dbContext.AccountTypeGroups
-            .AsNoTracking()
-            .Select(group => new AccountTypeGroupRow(group.Id, group.Name))
-            .ToListAsync(cancellationToken);
-
-        var accountTypeRows = await dbContext.AccountTypes
-            .AsNoTracking()
-            .Select(accountType => new AccountTypeRow(accountType.Id, accountType.Name, accountType.DisplayOrderInGroup, accountType.AccountTypeGroupId))
-            .ToListAsync(cancellationToken);
-
-        var accountRows = await dbContext.Accounts
-            .AsNoTracking()
-            .Where(account => account.Institution!.UserId == currentUserService.UserId)
-            .OrderBy(account => account.DisplayOrderInGroup)
-            .ThenBy(account => account.Name)
-            .ThenBy(account => account.Id)
-            .Select(account => new AccountRow(account.Id, account.Name, account.DisplayOrderInGroup, account.InstitutionId, account.AccountTypeId, account.ExpectedAnnualGrowthPercentage))
-            .ToListAsync(cancellationToken);
-
-        var accountTypesById = accountTypeRows.ToDictionary(row => row.Id);
-        var accountTypeGroupsById = accountTypeGroupRows.ToDictionary(row => row.Id);
-
-        var accountsByInstitutionId = accountRows
-            .GroupBy(account => account.InstitutionId)
-            .ToDictionary(group => group.Key, group => group.ToList());
-
-        return institutionEntities
-            .Select(i => new Institution(i.Id, i.Name, accountsByInstitutionId.TryGetValue(i.Id, out var accounts)
-                ? [.. accounts.Select(a =>
-                {
-                    var accountType = accountTypesById[a.AccountTypeId];
-                    var accountTypeGroup = accountTypeGroupsById[accountType.AccountTypeGroupId];
-
-                    return new Account(a.Id, a.Name, new AccountType(accountType.Id, accountType.Name, new AccountTypeGroup(accountTypeGroup.Id, accountTypeGroup.Name)), i.Id)
-                {
-                    DisplayOrderInGroup = a.DisplayOrderInGroup,
-                    ExpectedAnnualGrowthPercentage = a.ExpectedAnnualGrowthPercentage
-                };
-                })]
-                : [])
-            {
-                DisplayOrder = i.DisplayOrder
-            })
-            .ToList();
+        return [.. entities.Select(ToDomain)];
     }
 
     public async Task<Institution?> GetInstitutionByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        var institutionEntity = await dbContext.Institutions
+        var entity = await dbContext.Institutions
             .AsNoTracking()
+            .Include(i => i.Accounts)
             .FirstOrDefaultAsync(i => i.Id == id && i.UserId == currentUserService.UserId, cancellationToken);
 
-        if (institutionEntity == null)
-            return null;
-
-        var accountRows = await dbContext.Accounts
-            .AsNoTracking()
-            .OrderBy(a => a.DisplayOrderInGroup)
-            .ThenBy(a => a.Name)
-            .ThenBy(a => a.Id)
-            .Where(account => account.InstitutionId == id)
-            .Select(account => new AccountRow(account.Id, account.Name, account.DisplayOrderInGroup, account.InstitutionId, account.AccountTypeId, account.ExpectedAnnualGrowthPercentage))
-            .ToListAsync(cancellationToken);
-
-        var accountTypeRows = await dbContext.AccountTypes
-            .AsNoTracking()
-            .Select(accountType => new AccountTypeRow(accountType.Id, accountType.Name, accountType.DisplayOrderInGroup, accountType.AccountTypeGroupId))
-            .ToListAsync(cancellationToken);
-
-        var accountTypeGroupRows = await dbContext.AccountTypeGroups
-            .AsNoTracking()
-            .Select(group => new AccountTypeGroupRow(group.Id, group.Name))
-            .ToListAsync(cancellationToken);
-
-        var accountTypesById = accountTypeRows.ToDictionary(row => row.Id);
-        var accountTypeGroupsById = accountTypeGroupRows.ToDictionary(row => row.Id);
-
-        return new Institution(institutionEntity.Id, institutionEntity.Name, [.. accountRows
-            .Select(a =>
-            {
-                var accountType = accountTypesById[a.AccountTypeId];
-                var accountTypeGroup = accountTypeGroupsById[accountType.AccountTypeGroupId];
-
-                return new Account(a.Id, a.Name, new AccountType(accountType.Id, accountType.Name, new AccountTypeGroup(accountTypeGroup.Id, accountTypeGroup.Name)), institutionEntity.Id)
-            {
-                DisplayOrderInGroup = a.DisplayOrderInGroup,
-                ExpectedAnnualGrowthPercentage = a.ExpectedAnnualGrowthPercentage
-            };
-            })])
-        {
-            DisplayOrder = institutionEntity.DisplayOrder
-        };
+        return entity is null ? null : ToDomain(entity);
     }
 
     public async Task<Result<int>> AddInstitutionAsync(Institution institution, CancellationToken cancellationToken = default)
@@ -133,21 +53,8 @@ internal class InstitutionRepository(
             Accounts = [.. institution.Accounts.Select(a => new AccountEntity
             {
                 Name = a.Name,
-                DisplayOrderInGroup = a.DisplayOrderInGroup,
-                UserId = currentUserService.UserId,
-                AccountType = new AccountTypeEntity
-                {
-                    Name = a.Type.Name,
-                    DisplayOrderInGroup = a.Type.DisplayOrderInGroup,
-                    UserId = currentUserService.UserId,
-                    AccountTypeGroup = new AccountTypeGroupEntity
-                    {
-                        Name = a.Type.Group.Name,
-                        DisplayOrder = a.Type.Group.DisplayOrder,
-                        UserId = currentUserService.UserId,
-                        AccountTypes = []
-                    }
-                }
+                DisplayOrder = a.DisplayOrder,
+                Kind = a.Kind
             })]
         };
 
@@ -222,21 +129,16 @@ internal class InstitutionRepository(
         return Result.Success();
     }
 
-    private sealed record AccountRow(
-        int Id,
-        string Name,
-        int DisplayOrderInGroup,
-        int InstitutionId,
-        int AccountTypeId,
-        decimal ExpectedAnnualGrowthPercentage);
-
-    private sealed record AccountTypeRow(
-        int Id,
-        string Name,
-        int DisplayOrderInGroup,
-        int AccountTypeGroupId);
-
-    private sealed record AccountTypeGroupRow(
-        int Id,
-        string Name);
+    private static Institution ToDomain(InstitutionEntity entity)
+        => new(entity.Id, entity.Name,
+        [
+            .. entity.Accounts
+                .OrderBy(a => a.DisplayOrder)
+                .ThenBy(a => a.Name)
+                .ThenBy(a => a.Id)
+                .Select(a => a.ToDomain())
+        ])
+        {
+            DisplayOrder = entity.DisplayOrder
+        };
 }

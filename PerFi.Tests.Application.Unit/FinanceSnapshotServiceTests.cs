@@ -10,7 +10,7 @@ namespace PerFi.Tests.Application.Unit;
 
 public class FinanceSnapshotServiceTests
 {
-    private static Account CreateAccount(int id) => new(id, "Checking", new AccountType("Checking", new AccountTypeGroup("Assets")), 1);
+    private static Account CreateAccount(int id) => new(id, "Checking", AccountKind.Checking, 1);
 
     private static Mock<IAccountRepository> CreateAccountRepoReturning(params int[] validAccountIds)
     {

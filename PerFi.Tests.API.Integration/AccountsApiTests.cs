@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using PerFi.API.Requests;
+using PerFi.Domain.Entities;
 using PerFi.Tests.Shared;
 using Xunit;
 
@@ -28,7 +29,7 @@ public class AccountsApiTests : IClassFixture<PerFiApiFactory>
 
         _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var response = await _client.PostAsJsonAsync("/api/accounts", new CreateAccountRequest("   ", 1, 1, 0m));
+        var response = await _client.PostAsJsonAsync("/api/accounts", new CreateAccountRequest("   ", 1, AccountKind.Checking, 0m));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

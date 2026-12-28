@@ -1,5 +1,5 @@
 {
- "schemaVersion": "1.1",
+ "schemaVersion": "1.2",
  "exportedAtUtc": "2026-12-27T00:00:00+00:00",
  "username": "ui-example",
  "userConfiguration": {
@@ -24,84 +24,6 @@
    "annualSalary": 120000
   }
  ],
- "accountTypeGroups": [
-  {
-   "name": "Cash",
-   "displayOrder": 0,
-   "accountTypes": [
-    {
-     "name": "Checking",
-     "displayOrderInGroup": 0
-    },
-    {
-     "name": "Savings",
-     "displayOrderInGroup": 1
-    }
-   ]
-  },
-  {
-   "name": "Retirement",
-   "displayOrder": 1,
-   "accountTypes": [
-    {
-     "name": "401k",
-     "displayOrderInGroup": 0
-    },
-    {
-     "name": "IRA",
-     "displayOrderInGroup": 1
-    }
-   ]
-  },
-  {
-   "name": "Health",
-   "displayOrder": 2,
-   "accountTypes": [
-    {
-     "name": "HSA",
-     "displayOrderInGroup": 0
-    }
-   ]
-  },
-  {
-   "name": "Investments",
-   "displayOrder": 3,
-   "accountTypes": [
-    {
-     "name": "Brokerage",
-     "displayOrderInGroup": 0
-    }
-   ]
-  },
-  {
-   "name": "Property",
-   "displayOrder": 4,
-   "accountTypes": [
-    {
-     "name": "Asset",
-     "displayOrderInGroup": 0
-    }
-   ]
-  },
-  {
-   "name": "Debt",
-   "displayOrder": 5,
-   "accountTypes": [
-    {
-     "name": "Mortgage",
-     "displayOrderInGroup": 0
-    },
-    {
-     "name": "Car Loan",
-     "displayOrderInGroup": 1
-    },
-    {
-     "name": "Credit Card",
-     "displayOrderInGroup": 2
-    }
-   ]
-  }
- ],
  "institutions": [
   {
    "name": "Harbor Bank",
@@ -110,16 +32,14 @@
     {
      "name": "Checking",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Cash",
-     "accountType": "Checking",
+     "kind": "Checking",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     },
     {
      "name": "Emergency HYSA",
      "displayOrderInGroup": 1,
-     "accountTypeGroup": "Cash",
-     "accountType": "Savings",
+     "kind": "Savings",
      "expectedAnnualGrowthPercentage": 4,
      "contributionPlans": [
       {
@@ -139,8 +59,7 @@
     {
      "name": "House HYSA",
      "displayOrderInGroup": 2,
-     "accountTypeGroup": "Cash",
-     "accountType": "Savings",
+     "kind": "Savings",
      "expectedAnnualGrowthPercentage": 4,
      "contributionPlans": [
       {
@@ -166,8 +85,7 @@
     {
      "name": "401k Traditional",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Retirement",
-     "accountType": "401k",
+     "kind": "Plan401k",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": [
       {
@@ -223,8 +141,7 @@
     {
      "name": "401k Roth",
      "displayOrderInGroup": 1,
-     "accountTypeGroup": "Retirement",
-     "accountType": "401k",
+     "kind": "Plan401k",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": [
       {
@@ -262,8 +179,7 @@
     {
      "name": "Traditional IRA",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Retirement",
-     "accountType": "IRA",
+     "kind": "IRA",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": [
       {
@@ -295,16 +211,14 @@
     {
      "name": "Roth IRA",
      "displayOrderInGroup": 1,
-     "accountTypeGroup": "Retirement",
-     "accountType": "IRA",
+     "kind": "IRA",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": []
     },
     {
      "name": "Brokerage",
      "displayOrderInGroup": 2,
-     "accountTypeGroup": "Investments",
-     "accountType": "Brokerage",
+     "kind": "Brokerage",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": [
       {
@@ -330,8 +244,7 @@
     {
      "name": "HSA",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Health",
-     "accountType": "HSA",
+     "kind": "HSA",
      "expectedAnnualGrowthPercentage": 7,
      "contributionPlans": [
       {
@@ -369,16 +282,14 @@
     {
      "name": "Home",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Property",
-     "accountType": "Asset",
+     "kind": "Asset",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     },
     {
      "name": "Car",
      "displayOrderInGroup": 1,
-     "accountTypeGroup": "Property",
-     "accountType": "Asset",
+     "kind": "Asset",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     }
@@ -391,8 +302,7 @@
     {
      "name": "Mortgage",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Debt",
-     "accountType": "Mortgage",
+     "kind": "Mortgage",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     }
@@ -405,8 +315,7 @@
     {
      "name": "Car Loan",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Debt",
-     "accountType": "Car Loan",
+     "kind": "Loan",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     }
@@ -419,8 +328,7 @@
     {
      "name": "Credit Card",
      "displayOrderInGroup": 0,
-     "accountTypeGroup": "Debt",
-     "accountType": "Credit Card",
+     "kind": "CreditCard",
      "expectedAnnualGrowthPercentage": 0,
      "contributionPlans": []
     }

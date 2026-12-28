@@ -38,7 +38,7 @@
     private static string What(UpcomingItem item) => item.Type switch
     {
         UpcomingType.Plan => $"{item.AccountName}{(item.Contributor is { } c && c != ContributionContributorType.Self ? $" {Labels.Contributor(c).ToLowerInvariant()}" : "")} → {PlanText.Amount(item.Plan)}",
-        UpcomingType.Level => $"{(item.Series == MilestoneSeries.NetWorth ? "Net worth" : item.Series.ToString())} {Fmt.Money(item.Level)}",
+        UpcomingType.Level => $"{Labels.Measure(item.Series ?? GoalMeasure.NetWorth)} {Fmt.Money(item.Level)}",
         UpcomingType.Debt => $"{item.AccountName} paid off",
         _ => item.AgeEvent switch
         {

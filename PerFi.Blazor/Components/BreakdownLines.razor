@@ -12,20 +12,20 @@
 }
 @if (Grouped)
 {
-    var rest = Change.Cash + Change.Debt + Change.Property;
-    <Line Label="Cash, debt, property" Value="@Fmt.Delta(rest)" Tone="@Fmt.Tone(rest)" Dot="var(--muted)" />
+    var rest = Change.Checking + Change.Debt + Change.Assets;
+    <Line Label="Checking, debt, assets" Value="@Fmt.Delta(rest)" Tone="@Fmt.Tone(rest)" Dot="var(--muted)" />
 }
 else
 {
     <Line Label="Debt" Value="@Fmt.Delta(Change.Debt)" Tone="@Fmt.Tone(Change.Debt)" Dot="var(--debt)" />
-    <Line Label="Property" Value="@Fmt.Delta(Change.Property)" Tone="@Fmt.Tone(Change.Property)" Dot="var(--property)" />
-    <Line Label="Cash" Value="@Fmt.Delta(Change.Cash)" Tone="@Fmt.Tone(Change.Cash)" Dot="var(--cash)" />
+    <Line Label="Assets" Value="@Fmt.Delta(Change.Assets)" Tone="@Fmt.Tone(Change.Assets)" Dot="var(--property)" />
+    <Line Label="Checking" Value="@Fmt.Delta(Change.Checking)" Tone="@Fmt.Tone(Change.Checking)" Dot="var(--cash)" />
 }
 @if (Change.OtherAccounts != 0)
 {
     <Line Label="Other accounts" Value="@Fmt.Delta(Change.OtherAccounts)" Tone="@Fmt.Tone(Change.OtherAccounts)" Dot="var(--other)" />
 }
-<Line Label="HYSA" Value="@Fmt.Delta(Change.Hysa)" Tone="@Fmt.Tone(Change.Hysa)" Dot="var(--savings)" />
+<Line Label="Savings" Value="@Fmt.Delta(Change.Savings)" Tone="@Fmt.Tone(Change.Savings)" Dot="var(--savings)" />
 
 @code {
     [Parameter, EditorRequired]

@@ -42,15 +42,15 @@ public static class RequestValidator
         return errors;
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateSeries(string? series, out MilestoneSeries milestoneSeries)
+    public static IReadOnlyDictionary<string, string[]> ValidateSeries(string? series, out GoalMeasure milestoneSeries)
     {
         var errors = new Dictionary<string, string[]>();
-        milestoneSeries = MilestoneSeries.NetWorth;
+        milestoneSeries = GoalMeasure.NetWorth;
 
         if (!string.IsNullOrEmpty(series)
             && !(Enum.TryParse(series, ignoreCase: true, out milestoneSeries) && Enum.IsDefined(milestoneSeries) && !int.TryParse(series, out _)))
         {
-            errors[nameof(series)] = [$"Series must be one of: {string.Join(", ", Enum.GetNames<MilestoneSeries>())}."];
+            errors[nameof(series)] = [$"Series must be one of: {string.Join(", ", Enum.GetNames<GoalMeasure>())}."];
         }
 
         return errors;
@@ -69,14 +69,14 @@ public static class RequestValidator
         return errors;
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, int accountTypeId, decimal expectedAnnualGrowthPercentage)
+    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
     {
-        return ValidateAccountFields(accountName, institutionId, accountTypeId, expectedAnnualGrowthPercentage);
+        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage);
     }
 
-    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, int accountTypeId, decimal expectedAnnualGrowthPercentage)
+    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountRequest(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
     {
-        return ValidateAccountFields(accountName, institutionId, accountTypeId, expectedAnnualGrowthPercentage);
+        return ValidateAccountFields(accountName, institutionId, kind, expectedAnnualGrowthPercentage);
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateCreateInstitutionRequest(string? institutionName)
@@ -87,26 +87,6 @@ public static class RequestValidator
     public static IReadOnlyDictionary<string, string[]> ValidateUpdateInstitutionRequest(string? institutionName)
     {
         return ValidateInstitutionName(institutionName);
-    }
-
-    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountTypeRequest(string? name, int accountTypeGroupId)
-    {
-        return ValidateAccountTypeFields(name, accountTypeGroupId);
-    }
-
-    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountTypeRequest(string? name, int accountTypeGroupId)
-    {
-        return ValidateAccountTypeFields(name, accountTypeGroupId);
-    }
-
-    public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountTypeGroupRequest(string? name)
-    {
-        return ValidateAccountTypeGroupName(name);
-    }
-
-    public static IReadOnlyDictionary<string, string[]> ValidateUpdateAccountTypeGroupRequest(string? name)
-    {
-        return ValidateAccountTypeGroupName(name);
     }
 
     public static IReadOnlyDictionary<string, string[]> ValidateCreateTransactionCategoryGroupRequest(string? name)
@@ -240,7 +220,7 @@ public static class RequestValidator
         return errors;
     }
 
-    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, int accountTypeId, decimal expectedAnnualGrowthPercentage)
+    private static IReadOnlyDictionary<string, string[]> ValidateAccountFields(string? accountName, int institutionId, AccountKind kind, decimal expectedAnnualGrowthPercentage)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -250,8 +230,8 @@ public static class RequestValidator
         if (institutionId <= 0)
             errors[nameof(institutionId)] = ["Institution ID must be greater than zero."];
 
-        if (accountTypeId <= 0)
-            errors[nameof(accountTypeId)] = ["Account type ID must be greater than zero."];
+        if (!Enum.IsDefined(kind))
+            errors[nameof(kind)] = ["Account kind is not valid."];
 
         if (expectedAnnualGrowthPercentage is < -50 or > 100)
             errors[nameof(expectedAnnualGrowthPercentage)] = ["Expected annual growth percentage must be between -50 and 100."];
@@ -265,29 +245,6 @@ public static class RequestValidator
 
         if (string.IsNullOrWhiteSpace(institutionName))
             errors[nameof(institutionName)] = ["Institution name is required."];
-
-        return errors;
-    }
-
-    private static IReadOnlyDictionary<string, string[]> ValidateAccountTypeFields(string? name, int accountTypeGroupId)
-    {
-        var errors = new Dictionary<string, string[]>();
-
-        if (string.IsNullOrWhiteSpace(name))
-            errors[nameof(name)] = ["Account type name is required."];
-
-        if (accountTypeGroupId <= 0)
-            errors[nameof(accountTypeGroupId)] = ["Account type group ID must be greater than zero."];
-
-        return errors;
-    }
-
-    private static IReadOnlyDictionary<string, string[]> ValidateAccountTypeGroupName(string? name)
-    {
-        var errors = new Dictionary<string, string[]>();
-
-        if (string.IsNullOrWhiteSpace(name))
-            errors[nameof(name)] = ["Account type group name is required."];
 
         return errors;
     }

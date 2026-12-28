@@ -135,7 +135,6 @@ public sealed class TransactionCategoryGroupRepositoryTests
             {
                 Id = 1,
                 Name = "Groceries",
-                UserId = FakeCurrentUserService.DefaultUserId,
                 DisplayOrderInGroup = 1,
                 TransactionCategoryGroupId = 1,
                 TransactionCategoryGroup = group,

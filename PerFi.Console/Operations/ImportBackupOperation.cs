@@ -17,8 +17,6 @@ public sealed class ImportBackupOperation(
     ConsoleCurrentUserService currentUser,
     IUserConfigurationService userConfigurationService,
     ISalaryProgressionService salaryProgressionService,
-    IAccountTypeGroupService accountTypeGroupService,
-    IAccountTypeService accountTypeService,
     IInstitutionService institutionService,
     IAccountService accountService,
     IAccountContributionPlanService accountContributionPlanService,
@@ -55,10 +53,10 @@ public sealed class ImportBackupOperation(
                 ?? throw new InvalidOperationException("Backup file could not be parsed.");
         }
 
-        if (!string.Equals(document.SchemaVersion, BackupDocument.CurrentSchemaVersion, StringComparison.Ordinal))
+        if (!BackupDocument.SupportedSchemaVersions.Contains(document.SchemaVersion))
         {
             throw new InvalidOperationException(
-                $"Backup schema version '{document.SchemaVersion}' is not supported. Expected '{BackupDocument.CurrentSchemaVersion}'.");
+                $"Backup schema version '{document.SchemaVersion}' is not supported. Supported: {string.Join(", ", BackupDocument.SupportedSchemaVersions)}.");
         }
 
         var hasExistingData = await DatabaseHasExistingDataAsync(cancellationToken);
@@ -92,12 +90,11 @@ public sealed class ImportBackupOperation(
     }
 
     private async Task<bool> DatabaseHasExistingDataAsync(CancellationToken cancellationToken)
-        => await dbContext.AccountTypeGroups.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
-            || await dbContext.Institutions.AnyAsync(i => i.UserId == currentUser.UserId, cancellationToken)
+        => await dbContext.Institutions.AnyAsync(i => i.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.FinanceSnapshots.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.TransactionCategoryGroups.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
-            || await dbContext.Transactions.AnyAsync(t => t.UserId == currentUser.UserId, cancellationToken)
-            || await dbContext.Contributions.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.Transactions.AnyAsync(t => t.Account.Institution.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.Contributions.AnyAsync(c => c.Account.Institution.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.UserConfigurations.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.SalaryProgressions.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken);
 
@@ -106,16 +103,10 @@ public sealed class ImportBackupOperation(
         await RestoreUserConfigurationAsync(document.UserConfiguration, cancellationToken);
         await RestoreSalaryProgressionsAsync(document.SalaryProgressions ?? [], cancellationToken);
 
-        var accountTypeGroupIds = await CreateAccountTypeGroupsAsync(document.AccountTypeGroups, cancellationToken);
-        await ReorderAccountTypeGroupsAsync(document.AccountTypeGroups, accountTypeGroupIds, cancellationToken);
-
-        var accountTypeIds = await CreateAccountTypesAsync(document.AccountTypeGroups, accountTypeGroupIds, cancellationToken);
-        await ReorderAccountTypesAsync(document.AccountTypeGroups, accountTypeIds, cancellationToken);
-
         var institutionIds = await CreateInstitutionsAsync(document.Institutions, cancellationToken);
         await ReorderInstitutionsAsync(document.Institutions, institutionIds, cancellationToken);
 
-        var accountIds = await CreateAccountsAsync(document.Institutions, institutionIds, accountTypeIds, cancellationToken);
+        var accountIds = await CreateAccountsAsync(document.Institutions, institutionIds, cancellationToken);
         await ReorderAccountsAsync(document.Institutions, accountIds, cancellationToken);
 
         await CreateAccountContributionPlansAsync(document.Institutions, accountIds, cancellationToken);
@@ -225,93 +216,6 @@ public sealed class ImportBackupOperation(
         System.Console.WriteLine($"Created {createdCount} account contribution plans.");
     }
 
-    private async Task<Dictionary<string, int>> CreateAccountTypeGroupsAsync(
-        IReadOnlyList<BackupAccountTypeGroup> groups,
-        CancellationToken cancellationToken)
-    {
-        var groupIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var group in groups)
-        {
-            var result = await accountTypeGroupService.CreateAccountTypeGroupAsync(
-                new CreateAccountTypeGroupCommand(group.Name),
-                cancellationToken);
-
-            if (result.IsFailure || result.Value is null)
-                throw new InvalidOperationException($"Failed to create account type group '{group.Name}': {result.Error}");
-
-            groupIds[NormalizeKey(group.Name)] = result.Value.Id;
-        }
-
-        return groupIds;
-    }
-
-    private async Task ReorderAccountTypeGroupsAsync(
-        IReadOnlyList<BackupAccountTypeGroup> groups,
-        IReadOnlyDictionary<string, int> accountTypeGroupIds,
-        CancellationToken cancellationToken)
-    {
-        var orderedIds = groups
-            .OrderBy(group => group.DisplayOrder)
-            .Select(group => accountTypeGroupIds[NormalizeKey(group.Name)])
-            .ToList();
-
-        var result = await accountTypeGroupService.ReorderAccountTypeGroupsAsync(
-            new ReorderAccountTypeGroupCommand(orderedIds),
-            cancellationToken);
-
-        if (result.IsFailure)
-            throw new InvalidOperationException($"Failed to restore account type group order: {result.Error}");
-    }
-
-    private async Task<Dictionary<string, int>> CreateAccountTypesAsync(
-        IReadOnlyList<BackupAccountTypeGroup> groups,
-        IReadOnlyDictionary<string, int> accountTypeGroupIds,
-        CancellationToken cancellationToken)
-    {
-        var accountTypeIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var group in groups)
-        {
-            var groupId = accountTypeGroupIds[NormalizeKey(group.Name)];
-
-            foreach (var accountType in group.AccountTypes)
-            {
-                var result = await accountTypeService.CreateAccountTypeAsync(
-                    new CreateAccountTypeCommand(accountType.Name, groupId),
-                    cancellationToken);
-
-                if (result.IsFailure || result.Value is null)
-                    throw new InvalidOperationException($"Failed to create account type '{accountType.Name}': {result.Error}");
-
-                accountTypeIds[NormalizeKey(accountType.Name)] = result.Value.Id;
-            }
-        }
-
-        return accountTypeIds;
-    }
-
-    private async Task ReorderAccountTypesAsync(
-        IReadOnlyList<BackupAccountTypeGroup> groups,
-        IReadOnlyDictionary<string, int> accountTypeIds,
-        CancellationToken cancellationToken)
-    {
-        foreach (var group in groups)
-        {
-            var orderedIds = group.AccountTypes
-                .OrderBy(accountType => accountType.DisplayOrderInGroup)
-                .Select(accountType => accountTypeIds[NormalizeKey(accountType.Name)])
-                .ToList();
-
-            var result = await accountTypeService.ReorderAccountTypesAsync(
-                new ReorderAccountTypeCommand(orderedIds),
-                cancellationToken);
-
-            if (result.IsFailure)
-                throw new InvalidOperationException($"Failed to restore account type order for group '{group.Name}': {result.Error}");
-        }
-    }
-
     private async Task<Dictionary<string, int>> CreateInstitutionsAsync(
         IReadOnlyList<BackupInstitution> institutions,
         CancellationToken cancellationToken)
@@ -354,7 +258,6 @@ public sealed class ImportBackupOperation(
     private async Task<Dictionary<string, int>> CreateAccountsAsync(
         IReadOnlyList<BackupInstitution> institutions,
         IReadOnlyDictionary<string, int> institutionIds,
-        IReadOnlyDictionary<string, int> accountTypeIds,
         CancellationToken cancellationToken)
     {
         var accountIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -365,9 +268,8 @@ public sealed class ImportBackupOperation(
 
             foreach (var account in institution.Accounts)
             {
-                var accountTypeId = accountTypeIds[NormalizeKey(account.AccountType)];
                 var result = await accountService.CreateAccountAsync(
-                    new CreateAccountCommand(account.Name, institutionId, accountTypeId, account.ExpectedAnnualGrowthPercentage),
+                    new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other), account.ExpectedAnnualGrowthPercentage),
                     cancellationToken);
 
                 if (result.IsFailure || result.Value is null)
@@ -574,13 +476,22 @@ public sealed class ImportBackupOperation(
         System.Console.WriteLine($"Existing data for target user: {hasExistingData}");
         System.Console.WriteLine($"User configuration: {(document.UserConfiguration is null ? "none" : "1")}");
         System.Console.WriteLine($"Salary progressions: {document.SalaryProgressions?.Count ?? 0}");
-        System.Console.WriteLine($"Account type groups: {document.AccountTypeGroups.Count}");
         System.Console.WriteLine($"Institutions: {document.Institutions.Count}");
         System.Console.WriteLine($"Snapshots: {document.FinanceSnapshots.Count}");
         System.Console.WriteLine($"Transaction category groups: {document.TransactionCategoryGroups.Count}");
         System.Console.WriteLine($"Transactions: {document.Transactions.Count}");
         System.Console.WriteLine($"Contributions: {document.Contributions.Count}");
         System.Console.WriteLine();
+    }
+
+    private static T ParseEnum<T>(string? value, T fallback) where T : struct, Enum
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return fallback;
+
+        return Enum.TryParse<T>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unknown value '{value}'. Expected one of: {string.Join(", ", Enum.GetNames<T>())}.");
     }
 
     private static string MakeAccountKey(string institutionName, string accountName)

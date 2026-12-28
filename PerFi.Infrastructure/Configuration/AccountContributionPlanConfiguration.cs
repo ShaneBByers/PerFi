@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PerFi.Domain.Entities;
 using PerFi.Infrastructure.Entities;
 
 namespace PerFi.Infrastructure.Configuration;
@@ -19,6 +20,8 @@ internal sealed class AccountContributionPlanConfiguration : IEntityTypeConfigur
 
         entity.HasIndex(plan => new { plan.AccountId, plan.ContributorType, plan.EffectiveDate })
             .IsUnique();
+
+        entity.HasLookup<AccountContributionPlanEntity, ContributionContributorType>(nameof(AccountContributionPlanEntity.ContributorType));
 
         entity.HasOne(plan => plan.Account)
             .WithMany(account => account.ContributionPlans)

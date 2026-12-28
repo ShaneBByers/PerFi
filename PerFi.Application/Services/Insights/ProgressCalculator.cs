@@ -7,7 +7,7 @@ internal static class ProgressCalculator
 {
     private const int DebtChartStride = 4;
 
-    public static MilestoneSummary Milestones(FinanceData data, MilestoneSeries series)
+    public static MilestoneSummary Milestones(FinanceData data, GoalMeasure series)
     {
         var ledger = new Ledger(data);
         var levels = Insights.Milestones.Levels(ledger, data.Configuration, series);
@@ -33,7 +33,7 @@ internal static class ProgressCalculator
     private static DateOnly Birthday(DateOnly birthDate, int year)
         => birthDate.AddYears(year - birthDate.Year);
 
-    private static List<DatedRow> Dated(Ledger ledger, MilestoneSeries series, IEnumerable<(DateOnly Date, int Number)> dates)
+    private static List<DatedRow> Dated(Ledger ledger, GoalMeasure series, IEnumerable<(DateOnly Date, int Number)> dates)
     {
         var rows = new List<DatedRow>();
 
@@ -74,14 +74,14 @@ internal static class ProgressCalculator
 
         foreach (var plan in data.Plans.Where(p => p.EffectiveDate > data.Today))
         {
-            if (accounts.TryGetValue(plan.AccountId, out var account) && account.Kind != AccountKind.Hysa)
+            if (accounts.TryGetValue(plan.AccountId, out var account) && account.Kind != AccountKind.Savings)
             {
                 items.Add(new UpcomingItem(plan.EffectiveDate, UpcomingType.Plan, Age(plan.EffectiveDate),
                     AccountName: account.Name, Contributor: plan.ContributorType, Plan: plan));
             }
         }
 
-        foreach (var series in Enum.GetValues<MilestoneSeries>())
+        foreach (var series in Enum.GetValues<GoalMeasure>())
         {
             if (Insights.Milestones.Levels(ledger, data.Configuration, series).FirstOrDefault(l => l.IsEstimate) is { } next)
                 items.Add(new UpcomingItem(next.Date, UpcomingType.Level, next.Age, Series: series, Level: next.Level));
@@ -195,7 +195,7 @@ internal static class ProgressCalculator
         return new DebtSummary(
             -ledger.Total(ledger.Last, a => a.Group == AccountGroup.Debt),
             loans.Sum(l => l.Paid),
-            ledger.Total(ledger.Last, a => a.Kind is AccountKind.Property or AccountKind.Mortgage),
+            ledger.Total(ledger.Last, a => a.Kind is AccountKind.Asset or AccountKind.Mortgage),
             loans);
     }
 

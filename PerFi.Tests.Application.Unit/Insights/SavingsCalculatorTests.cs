@@ -8,10 +8,10 @@ namespace PerFi.Tests.Application.Unit.Insights;
 // Paydays are every other Friday from 2026-01-09; 130,000 a year is 5,000 a paycheck.
 public class SavingsCalculatorTests
 {
-    private const int Retirement = 1, Hysa = 2, Hsa = 3;
+    private const int Retirement = 1, Savings = 2, Hsa = 3;
 
     private static Sample Basic() => new Sample { Today = Day("2026-02-10") }
-        .Account(Retirement, "401k").Account(Hysa, "Savings").Account(Hsa, "HSA")
+        .Account(Retirement, AccountKind.Plan401k).Account(Savings, AccountKind.Savings).Account(Hsa, AccountKind.HSA)
         .Salary("2026-01-01", 130_000)
         .Entry("2026-01-23", (Retirement, 1000))
         .Entry("2026-02-06", (Retirement, 2000))
@@ -19,13 +19,13 @@ public class SavingsCalculatorTests
         .Contribution("2026-02-06", Retirement, 500)
         .Contribution("2026-02-06", Retirement, 250, ContributionContributorType.Employer)
         .Contribution("2026-02-06", Retirement, 99, ContributionContributorType.Other)
-        .Contribution("2026-02-06", Hysa, 1000)
+        .Contribution("2026-02-06", Savings, 1000)
         .Plan(Retirement, "2026-01-01", percent: 10)
         .Plan(Retirement, "2026-01-01", percent: 5, contributor: ContributionContributorType.Employer)
-        .Plan(Hysa, "2026-01-01", perPayCycle: 100);
+        .Plan(Savings, "2026-01-01", perPayCycle: 100);
 
     [Fact]
-    public void Gross_StartsAtTrackingAndExcludesHysaAndOther()
+    public void Gross_StartsAtTrackingAndExcludesSavingsAndOther()
     {
         var year = SavingsCalculator.Contributions(Basic().Build(), 2026);
 
@@ -35,7 +35,7 @@ public class SavingsCalculatorTests
         Assert.Equal(250, year.SoFar.Employer);
         Assert.Equal(10m, year.SoFar.YourRate);
         Assert.Equal(12.5m, year.SoFar.TotalRate);
-        Assert.Equal(1000, year.HysaAdded);
+        Assert.Equal(1000, year.SavingsAdded);
     }
 
     [Fact]
@@ -77,9 +77,9 @@ public class SavingsCalculatorTests
 
     [Theory]
     [InlineData(AccountKind.Plan401k, 2027, null)]
-    [InlineData(AccountKind.Ira, 2027, null)]
-    [InlineData(AccountKind.Hsa, 2027, 4500)]
-    [InlineData(AccountKind.Hsa, 2028, null)]
+    [InlineData(AccountKind.IRA, 2027, null)]
+    [InlineData(AccountKind.HSA, 2027, 4500)]
+    [InlineData(AccountKind.HSA, 2028, null)]
     public void Limits_UnpublishedYearsHaveNone(AccountKind kind, int year, int? expected)
         => Assert.Equal((decimal?)expected, ContributionLimits.For(kind, year));
 
@@ -111,13 +111,13 @@ public class SavingsCalculatorTests
     }
 
     [Fact]
-    public void Plan_TotalsLeaveOutHysaAndShowPercentAsDollars()
+    public void Plan_TotalsLeaveOutSavingsAndShowPercentAsDollars()
     {
         var plan = SavingsCalculator.Plan(Basic().Build());
 
         Assert.Equal(13_000, plan.YouPerYear);
         Assert.Equal(6_500, plan.EmployerPerYear);
-        Assert.Equal(2_600, plan.HysaPerYear);
+        Assert.Equal(2_600, plan.SavingsPerYear);
         Assert.Equal(500, plan.Lines.First(l => l.Contributor == ContributionContributorType.Self && l.Kind == AccountKind.Plan401k).PerPaycheck);
     }
 

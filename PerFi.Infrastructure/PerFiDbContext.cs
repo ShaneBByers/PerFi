@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using PerFi.Infrastructure.Configuration;
 using PerFi.Infrastructure.Entities;
 
 namespace PerFi.Infrastructure;
@@ -7,9 +8,7 @@ namespace PerFi.Infrastructure;
 public class PerFiDbContext(DbContextOptions<PerFiDbContext> options)
    : IdentityDbContext<ApplicationUser>(options)
 {
-    public DbSet<AccountTypeGroupEntity> AccountTypeGroups { get; set; }
     public DbSet<InstitutionEntity> Institutions { get; set; }
-    public DbSet<AccountTypeEntity> AccountTypes { get; set; }
     public DbSet<AccountEntity> Accounts { get; set; }
     public DbSet<AccountBalanceEntity> AccountBalances { get; set; }
     public DbSet<FinanceSnapshotEntity> FinanceSnapshots { get; set; }
@@ -25,6 +24,7 @@ public class PerFiDbContext(DbContextOptions<PerFiDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyLookups();
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PerFiDbContext).Assembly);
     }
 }

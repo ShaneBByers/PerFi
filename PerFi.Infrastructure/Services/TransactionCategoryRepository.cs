@@ -83,7 +83,6 @@ internal class TransactionCategoryRepository(
         {
             Name = transactionCategory.Name,
             DisplayOrderInGroup = nextDisplayOrder + 1,
-            UserId = currentUserService.UserId,
             TransactionCategoryGroupId = groupEntity.Id,
             TransactionCategoryGroup = groupEntity,
             Transactions = []

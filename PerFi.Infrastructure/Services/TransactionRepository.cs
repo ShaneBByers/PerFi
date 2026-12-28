@@ -15,7 +15,7 @@ internal class TransactionRepository(
     {
         return await dbContext.Transactions
             .AsNoTracking()
-            .Where(transaction => transaction.UserId == currentUserService.UserId)
+            .Where(transaction => transaction.Account.Institution.UserId == currentUserService.UserId)
             .OrderBy(transaction => transaction.Date)
             .ThenBy(transaction => transaction.Id)
             .Include(transaction => transaction.TransactionCategory)
@@ -49,7 +49,7 @@ internal class TransactionRepository(
             .Include(transaction => transaction.TransactionCategory)
                 .ThenInclude(category => category.TransactionCategoryGroup)
             .FirstOrDefaultAsync(
-                transaction => transaction.Id == id && transaction.UserId == currentUserService.UserId,
+                transaction => transaction.Id == id && transaction.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         return transactionEntity is null
@@ -79,7 +79,7 @@ internal class TransactionRepository(
     {
         var transactionCategory = await dbContext.TransactionCategories
             .FirstOrDefaultAsync(
-                category => category.Id == transaction.Category.Id && category.UserId == currentUserService.UserId,
+                category => category.Id == transaction.Category.Id && category.TransactionCategoryGroup.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (transactionCategory is null)
@@ -99,7 +99,6 @@ internal class TransactionRepository(
             CounterpartyName = transaction.CounterpartyName,
             Amount = transaction.Amount,
             Description = transaction.Description,
-            UserId = currentUserService.UserId,
             TransactionCategoryId = transactionCategory.Id,
             TransactionCategory = transactionCategory,
             AccountId = account.Id,
@@ -116,7 +115,7 @@ internal class TransactionRepository(
     {
         var entity = await dbContext.Transactions
             .FirstOrDefaultAsync(
-                transactionEntity => transactionEntity.Id == transaction.Id && transactionEntity.UserId == currentUserService.UserId,
+                transactionEntity => transactionEntity.Id == transaction.Id && transactionEntity.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)
@@ -124,7 +123,7 @@ internal class TransactionRepository(
 
         var transactionCategory = await dbContext.TransactionCategories
             .FirstOrDefaultAsync(
-                category => category.Id == transaction.Category.Id && category.UserId == currentUserService.UserId,
+                category => category.Id == transaction.Category.Id && category.TransactionCategoryGroup.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (transactionCategory is null)
@@ -154,7 +153,7 @@ internal class TransactionRepository(
     {
         var entity = await dbContext.Transactions
             .FirstOrDefaultAsync(
-                transaction => transaction.Id == transactionId && transaction.UserId == currentUserService.UserId,
+                transaction => transaction.Id == transactionId && transaction.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)

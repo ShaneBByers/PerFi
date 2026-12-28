@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using PerFi.Domain.Entities;
 using PerFi.Infrastructure;
 using PerFi.Infrastructure.Entities;
 using PerFi.Infrastructure.Services;
@@ -34,34 +35,12 @@ public sealed class InstitutionRepositoryTests
         Assert.Equal(["First Bank", "Second Bank"], institutions.Select(institution => institution.Name));
         Assert.Equal([1, 2], institutions.Select(institution => institution.DisplayOrder));
         Assert.Equal(["Alpha", "Zeta"], institutions.First(institution => institution.Name == "First Bank").Accounts.Select(account => account.Name));
-        Assert.Equal([1, 2], institutions.First(institution => institution.Name == "First Bank").Accounts.Select(account => account.DisplayOrderInGroup));
+        Assert.Equal([1, 2], institutions.First(institution => institution.Name == "First Bank").Accounts.Select(account => account.DisplayOrder));
     }
 
     private static async Task SeedInstitutionsAsync(PerFiDbContext dbContext)
     {
         dbContext.Users.Add(new ApplicationUser { Id = FakeCurrentUserService.DefaultUserId, UserName = "test-user" });
-
-        var group = new AccountTypeGroupEntity
-        {
-            Id = 1,
-            Name = "Assets",
-            DisplayOrder = 1,
-            UserId = FakeCurrentUserService.DefaultUserId,
-            AccountTypes = []
-        };
-
-        var accountType = new AccountTypeEntity
-        {
-            Id = 1,
-            Name = "Checking",
-            DisplayOrderInGroup = 1,
-            UserId = FakeCurrentUserService.DefaultUserId,
-            AccountTypeGroupId = 1,
-            AccountTypeGroup = group,
-            Accounts = []
-        };
-
-        group.AccountTypes.Add(accountType);
 
         var firstInstitution = new InstitutionEntity
         {
@@ -85,47 +64,36 @@ public sealed class InstitutionRepositoryTests
         {
             Id = 1,
             Name = "Alpha",
-            DisplayOrderInGroup = 1,
-            UserId = FakeCurrentUserService.DefaultUserId,
+            DisplayOrder = 1,
             InstitutionId = firstInstitution.Id,
             Institution = firstInstitution,
-            AccountTypeId = accountType.Id,
-            AccountType = accountType
+            Kind = AccountKind.Checking
         };
 
         var secondAccount = new AccountEntity
         {
             Id = 2,
             Name = "Zeta",
-            DisplayOrderInGroup = 2,
-            UserId = FakeCurrentUserService.DefaultUserId,
+            DisplayOrder = 2,
             InstitutionId = firstInstitution.Id,
             Institution = firstInstitution,
-            AccountTypeId = accountType.Id,
-            AccountType = accountType
+            Kind = AccountKind.Checking
         };
 
         var thirdAccount = new AccountEntity
         {
             Id = 3,
             Name = "Beta",
-            DisplayOrderInGroup = 1,
-            UserId = FakeCurrentUserService.DefaultUserId,
+            DisplayOrder = 1,
             InstitutionId = secondInstitution.Id,
             Institution = secondInstitution,
-            AccountTypeId = accountType.Id,
-            AccountType = accountType
+            Kind = AccountKind.Checking
         };
 
         firstInstitution.Accounts.Add(firstAccount);
         firstInstitution.Accounts.Add(secondAccount);
         secondInstitution.Accounts.Add(thirdAccount);
-        accountType.Accounts.Add(firstAccount);
-        accountType.Accounts.Add(secondAccount);
-        accountType.Accounts.Add(thirdAccount);
 
-        dbContext.AccountTypeGroups.Add(group);
-        dbContext.AccountTypes.Add(accountType);
         dbContext.Institutions.Add(firstInstitution);
         dbContext.Institutions.Add(secondInstitution);
         dbContext.Accounts.Add(firstAccount);
@@ -277,14 +245,9 @@ public sealed class InstitutionRepositoryTests
         var options = await CreateEmptySeededOptionsAsync();
         await using (var setupContext = new PerFiDbContext(options))
         {
-            var group = new AccountTypeGroupEntity { Name = "Assets", UserId = FakeCurrentUserService.DefaultUserId, AccountTypes = [] };
-            var type = new AccountTypeEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, AccountTypeGroup = group, Accounts = [] };
-            group.AccountTypes.Add(type);
             var institution = new InstitutionEntity { Name = "First Bank", UserId = FakeCurrentUserService.DefaultUserId, Accounts = [] };
-            institution.Accounts.Add(new AccountEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type });
+            institution.Accounts.Add(new AccountEntity { Name = "Checking", Institution = institution, Kind = AccountKind.Checking });
 
-            setupContext.AccountTypeGroups.Add(group);
-            setupContext.AccountTypes.Add(type);
             setupContext.Institutions.Add(institution);
             await setupContext.SaveChangesAsync();
             institutionId = institution.Id;

@@ -12,14 +12,16 @@ public sealed record BackupDocument(
     string Username,
     BackupUserConfiguration? UserConfiguration,
     IReadOnlyList<BackupSalaryProgression>? SalaryProgressions,
-    IReadOnlyList<BackupAccountTypeGroup> AccountTypeGroups,
     IReadOnlyList<BackupInstitution> Institutions,
     IReadOnlyList<BackupFinanceSnapshot> FinanceSnapshots,
     IReadOnlyList<BackupTransactionCategoryGroup> TransactionCategoryGroups,
     IReadOnlyList<BackupTransaction> Transactions,
     IReadOnlyList<BackupContribution> Contributions)
 {
-    public const string CurrentSchemaVersion = "1.1";
+    public const string CurrentSchemaVersion = "1.2";
+
+    // Older files still import; anything they lack stays empty.
+    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", CurrentSchemaVersion];
 }
 
 public sealed record BackupUserConfiguration(
@@ -32,17 +34,12 @@ public sealed record BackupUserConfiguration(
 
 public sealed record BackupSalaryProgression(DateOnly EffectiveDate, decimal AnnualSalary);
 
-public sealed record BackupAccountTypeGroup(string Name, int DisplayOrder, IReadOnlyList<BackupAccountType> AccountTypes);
-
-public sealed record BackupAccountType(string Name, int DisplayOrderInGroup);
-
 public sealed record BackupInstitution(string Name, int DisplayOrder, IReadOnlyList<BackupAccount> Accounts);
 
 public sealed record BackupAccount(
     string Name,
     int DisplayOrderInGroup,
-    string AccountTypeGroup,
-    string AccountType,
+    string? Kind,
     decimal ExpectedAnnualGrowthPercentage,
     IReadOnlyList<BackupAccountContributionPlan>? ContributionPlans);
 

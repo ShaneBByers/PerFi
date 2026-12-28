@@ -11,7 +11,8 @@ public class ProgressCalculatorTests
     private const int Retirement = 1, Loan = 2, Mortgage = 3, OldLoan = 4;
 
     private static FinanceData Data() => new Sample { Today = Day("2026-06-01") }
-        .Account(Retirement, "401k", "Work 401k").Account(Loan, "Car Loan").Account(Mortgage, "Mortgage").Account(OldLoan, "Student Loan")
+        .Account(Retirement, AccountKind.Plan401k, "Work 401k").Account(Loan, AccountKind.Loan, "Car Loan 2")
+        .Account(Mortgage, AccountKind.Mortgage).Account(OldLoan, AccountKind.Loan)
         .Salary("2025-01-01", 130_000)
         .Plan(Retirement, "2026-01-01", perPayCycle: 100)
         .Plan(Retirement, "2027-01-01", perPayCycle: 200)
@@ -39,7 +40,7 @@ public class ProgressCalculatorTests
     [Fact]
     public void Debt_PaceForANewLoanStartsAtItsFirstEntry()
     {
-        var data = new Sample { Today = Day("2026-03-01") }.Account(Retirement, "401k").Account(Loan, "Car Loan")
+        var data = new Sample { Today = Day("2026-03-01") }.Account(Retirement, AccountKind.Plan401k).Account(Loan, AccountKind.Loan)
             .Entry("2026-01-09", (Retirement, 1))
             .Entry("2026-01-23", (Retirement, 1))
             .Entry("2026-02-06", (Retirement, 1), (Loan, -10_000))
@@ -89,7 +90,7 @@ public class ProgressCalculatorTests
     [Fact]
     public void Milestones_ReportBirthdaysAndNewYearsFromTheEntryOnOrBefore()
     {
-        var summary = ProgressCalculator.Milestones(Data(), MilestoneSeries.Retirement);
+        var summary = ProgressCalculator.Milestones(Data(), GoalMeasure.RetirementAccounts);
 
         var newYear = Assert.Single(summary.NewYears);
         Assert.Equal((2026, Day("2025-12-26"), 100_000m), (newYear.Number, newYear.EntryDate, newYear.Value));
@@ -103,7 +104,7 @@ public class ProgressCalculatorTests
     {
         var data = new Sample().Build();
 
-        Assert.Empty(ProgressCalculator.Milestones(data, MilestoneSeries.NetWorth).Levels);
+        Assert.Empty(ProgressCalculator.Milestones(data, GoalMeasure.NetWorth).Levels);
         Assert.Empty(ProgressCalculator.Years(data).Years);
         var debt = ProgressCalculator.Debt(data);
         Assert.Empty(debt.Loans);

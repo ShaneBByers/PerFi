@@ -15,7 +15,7 @@ internal class AccountContributionPlanRepository(
     {
         return await dbContext.AccountContributionPlans
             .AsNoTracking()
-            .Where(plan => plan.AccountId == accountId && plan.Account.UserId == currentUserService.UserId)
+            .Where(plan => plan.AccountId == accountId && plan.Account.Institution.UserId == currentUserService.UserId)
             .OrderBy(plan => plan.ContributorType)
             .ThenBy(plan => plan.EffectiveDate)
             .ThenBy(plan => plan.Id)
@@ -39,7 +39,7 @@ internal class AccountContributionPlanRepository(
     {
         return await dbContext.AccountContributionPlans
             .AsNoTracking()
-            .Where(plan => plan.Account.UserId == currentUserService.UserId)
+            .Where(plan => plan.Account.Institution.UserId == currentUserService.UserId)
             .OrderBy(plan => plan.AccountId)
             .ThenBy(plan => plan.ContributorType)
             .ThenBy(plan => plan.EffectiveDate)
@@ -65,7 +65,7 @@ internal class AccountContributionPlanRepository(
             .AsNoTracking()
             .Include(plan => plan.Account)
             .FirstOrDefaultAsync(
-                plan => plan.Id == id && plan.Account.UserId == currentUserService.UserId,
+                plan => plan.Id == id && plan.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         return entity is null ? null : ToDomain(entity);
@@ -75,7 +75,7 @@ internal class AccountContributionPlanRepository(
     {
         var account = await dbContext.Accounts
             .FirstOrDefaultAsync(
-                accountEntity => accountEntity.Id == plan.AccountId && accountEntity.UserId == currentUserService.UserId,
+                accountEntity => accountEntity.Id == plan.AccountId && accountEntity.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (account is null)
@@ -116,7 +116,7 @@ internal class AccountContributionPlanRepository(
     {
         var entity = await dbContext.AccountContributionPlans
             .FirstOrDefaultAsync(
-                existing => existing.Id == plan.Id && existing.Account.UserId == currentUserService.UserId,
+                existing => existing.Id == plan.Id && existing.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)
@@ -152,7 +152,7 @@ internal class AccountContributionPlanRepository(
     {
         var entity = await dbContext.AccountContributionPlans
             .FirstOrDefaultAsync(
-                plan => plan.Id == id && plan.Account.UserId == currentUserService.UserId,
+                plan => plan.Id == id && plan.Account.Institution.UserId == currentUserService.UserId,
                 cancellationToken);
 
         if (entity is null)

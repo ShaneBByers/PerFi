@@ -13,8 +13,8 @@ public sealed record ContributionsYear(
     IReadOnlyList<YearContributions> ByYear,
     IReadOnlyList<KindContributions> Kinds,
     IReadOnlyList<ContributionEntry> Entries,
-    decimal HysaBalance,
-    decimal HysaAdded);
+    decimal SavingsBalance,
+    decimal SavingsAdded);
 
 // Rates are percentages of gross pay, and null when gross pay is unknown.
 public sealed record ContributionTotals(
@@ -43,7 +43,7 @@ public sealed record PlanOverview(
     decimal YouPerYear,
     decimal EmployerPerYear,
     decimal TotalPerYear,
-    decimal HysaPerYear,
+    decimal SavingsPerYear,
     IReadOnlyList<PlanLine> Lines,
     IReadOnlyList<PlanAccount> Accounts);
 

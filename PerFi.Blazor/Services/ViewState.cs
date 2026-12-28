@@ -9,8 +9,8 @@ public sealed class ViewState
 
     public HashSet<string> HiddenSeries { get; } = [];
 
-    // HYSA is background information, so it starts collapsed.
-    public HashSet<string> ClosedGroups { get; } = ["HYSA"];
+    // Savings is background information, so it starts collapsed.
+    public HashSet<string> ClosedGroups { get; } = ["Savings"];
 
     public event Action? RangeChanged;
 

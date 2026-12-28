@@ -1,5 +1,6 @@
 using PerFi.Application.Services.Insights;
 using PerFi.Application.Services.Projection;
+using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Insights;
 using Xunit;
 using static PerFi.Tests.Application.Unit.Insights.Sample;
@@ -11,7 +12,7 @@ public class RetirementCalculatorTests
     private const int Retirement = 1, Home = 2;
 
     private static FinanceData Data() => new Sample { Today = Day("2026-02-10") }
-        .Account(Retirement, "401k").Account(Home, "Asset")
+        .Account(Retirement, AccountKind.Plan401k).Account(Home, AccountKind.Asset)
         .Salary("2026-01-01", 130_000)
         .Plan(Retirement, "2026-01-01", perPayCycle: 100)
         .Entry("2026-01-09", (Retirement, 10_000), (Home, 300_000))

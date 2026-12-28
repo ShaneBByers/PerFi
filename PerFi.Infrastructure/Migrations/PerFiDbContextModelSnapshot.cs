@@ -17,7 +17,7 @@ namespace PerFi.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -172,17 +172,12 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("FinanceSnapshotId")
                         .HasColumnType("int");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
 
-                    b.HasIndex("FinanceSnapshotId");
-
-                    b.HasIndex("UserId");
+                    b.HasIndex("FinanceSnapshotId", "AccountId")
+                        .IsUnique();
 
                     b.ToTable("AccountBalances");
                 });
@@ -230,6 +225,8 @@ namespace PerFi.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ContributorType");
+
                     b.HasIndex("AccountId", "ContributorType", "EffectiveDate")
                         .IsUnique();
 
@@ -244,10 +241,7 @@ namespace PerFi.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("AccountTypeId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("DisplayOrderInGroup")
+                    b.Property<int>("DisplayOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("ExpectedAnnualGrowthPercentage")
@@ -256,83 +250,22 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("InstitutionId")
                         .HasColumnType("int");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("AccountKindId");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("AccountTypeId");
 
                     b.HasIndex("InstitutionId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("Kind");
 
                     b.ToTable("Accounts");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AccountTypeGroupId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("DisplayOrderInGroup")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AccountTypeGroupId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AccountTypes");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeGroupEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AccountTypeGroups");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.ApplicationUser", b =>
@@ -420,15 +353,11 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("Contributor");
 
                     b.ToTable("Contributions");
                 });
@@ -480,6 +409,156 @@ namespace PerFi.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Institutions");
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.AccountKind>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("AccountKinds", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "Other"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "401k"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "IRA"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "HSA"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Brokerage"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Savings"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Checking"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Asset"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Mortgage"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "Loan"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "CreditCard"
+                        });
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.ContributionContributorType>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ContributorTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "Self"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "Employer"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Other"
+                        });
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.PayCycleType>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PayCycleTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "Weekly"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "BiWeekly"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "SemiMonthly"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Monthly"
+                        });
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RefreshTokenEntity", b =>
@@ -563,15 +642,9 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("TransactionCategoryGroupId")
                         .HasColumnType("int");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("TransactionCategoryGroupId");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("TransactionCategories");
                 });
@@ -611,9 +684,6 @@ namespace PerFi.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("AccountEntityId")
-                        .HasColumnType("int");
-
                     b.Property<int>("AccountId")
                         .HasColumnType("int");
 
@@ -622,7 +692,8 @@ namespace PerFi.Infrastructure.Migrations
 
                     b.Property<string>("CounterpartyName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
@@ -634,19 +705,11 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("TransactionCategoryId")
                         .HasColumnType("int");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("AccountEntityId");
 
                     b.HasIndex("AccountId");
 
                     b.HasIndex("TransactionCategoryId");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Transactions");
                 });
@@ -682,6 +745,8 @@ namespace PerFi.Infrastructure.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PayCycleType");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -754,12 +819,6 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Account");
 
                     b.Navigation("FinanceSnapshot");
@@ -773,58 +832,30 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.ContributionContributorType>", null)
+                        .WithMany()
+                        .HasForeignKey("ContributorType")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Account");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountEntity", b =>
                 {
-                    b.HasOne("PerFi.Infrastructure.Entities.AccountTypeEntity", "AccountType")
-                        .WithMany("Accounts")
-                        .HasForeignKey("AccountTypeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("PerFi.Infrastructure.Entities.InstitutionEntity", "Institution")
                         .WithMany("Accounts")
                         .HasForeignKey("InstitutionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.AccountKind>", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("Kind")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("AccountType");
 
                     b.Navigation("Institution");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeEntity", b =>
-                {
-                    b.HasOne("PerFi.Infrastructure.Entities.AccountTypeGroupEntity", "AccountTypeGroup")
-                        .WithMany("AccountTypes")
-                        .HasForeignKey("AccountTypeGroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("AccountTypeGroup");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeGroupEntity", b =>
-                {
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.ContributionEntity", b =>
@@ -835,9 +866,9 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.ContributionContributorType>", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("Contributor")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -888,12 +919,6 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("TransactionCategoryGroup");
                 });
 
@@ -908,12 +933,8 @@ namespace PerFi.Infrastructure.Migrations
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.TransactionEntity", b =>
                 {
-                    b.HasOne("PerFi.Infrastructure.Entities.AccountEntity", null)
-                        .WithMany("Transactions")
-                        .HasForeignKey("AccountEntityId");
-
                     b.HasOne("PerFi.Infrastructure.Entities.AccountEntity", "Account")
-                        .WithMany()
+                        .WithMany("Transactions")
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -924,12 +945,6 @@ namespace PerFi.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Account");
 
                     b.Navigation("TransactionCategory");
@@ -937,6 +952,12 @@ namespace PerFi.Infrastructure.Migrations
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.UserConfigurationEntity", b =>
                 {
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.PayCycleType>", null)
+                        .WithMany()
+                        .HasForeignKey("PayCycleType")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -953,16 +974,6 @@ namespace PerFi.Infrastructure.Migrations
                     b.Navigation("Contributions");
 
                     b.Navigation("Transactions");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeEntity", b =>
-                {
-                    b.Navigation("Accounts");
-                });
-
-            modelBuilder.Entity("PerFi.Infrastructure.Entities.AccountTypeGroupEntity", b =>
-                {
-                    b.Navigation("AccountTypes");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.FinanceSnapshotEntity", b =>

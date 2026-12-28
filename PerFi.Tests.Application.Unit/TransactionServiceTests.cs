@@ -12,7 +12,7 @@ public class TransactionServiceTests
 {
     private static TransactionCategoryGroup CreateGroup(int id = 1) => new(id, "Expenses");
     private static TransactionCategory CreateCategory(int id = 1) => new(id, "Groceries", CreateGroup());
-    private static Account CreateAccount(int id = 1) => new(id, "Checking", new AccountType(1, "Checking", new AccountTypeGroup(1, "Assets")), 1);
+    private static Account CreateAccount(int id = 1) => new(id, "Checking", AccountKind.Checking, 1);
 
     [Fact]
     public async Task CreateTransactionAsync_WithMissingCategory_ReturnsFailure()

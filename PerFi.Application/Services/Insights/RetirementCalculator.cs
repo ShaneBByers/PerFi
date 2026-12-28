@@ -21,7 +21,7 @@ internal static class RetirementCalculator
         static ProjectionAmounts Invested(ProjectionPeriod period)
         {
             var groups = period.Groups
-                .Where(g => AccountKindMap.IsInvested(AccountKindMap.KindOf(g.GroupName)))
+                .Where(g => AccountKindMap.IsInvested(Enum.Parse<AccountKind>(g.GroupName)))
                 .Select(g => g.AmountsInTodaysDollars)
                 .ToList();
 

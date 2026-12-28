@@ -69,19 +69,19 @@ else
 
         <div class="stack">
             <Card Title="Contributions">
-                <Side><b>@Fmt.Money(RowTotal(hysa: false))</b></Side>
+                <Side><b>@Fmt.Money(RowTotal(savings: false))</b></Side>
                 <ChildContent>
                     <Segmented Label="Fill from" Value="@_source" ValueChanged="ChangeSourceAsync"
                                Options="@([("last", _form.PreviousDate is { } last ? $"Copy {Fmt.Date(last)}" : "Copy last"), ("plan", "From plan")])" />
-                    @foreach (var row in _rows.Where(r => r.Kind != AccountKind.Hysa))
+                    @foreach (var row in _rows.Where(r => r.Kind != AccountKind.Savings))
                     {
                         @ContributionRow(row)
                     }
-                    @if (_rows.Any(r => r.Kind == AccountKind.Hysa))
+                    @if (_rows.Any(r => r.Kind == AccountKind.Savings))
                     {
                         <details class="quiet">
-                            <summary>HYSA @Fmt.Money(RowTotal(hysa: true))</summary>
-                            @foreach (var row in _rows.Where(r => r.Kind == AccountKind.Hysa))
+                            <summary>Savings @Fmt.Money(RowTotal(savings: true))</summary>
+                            @foreach (var row in _rows.Where(r => r.Kind == AccountKind.Savings))
                             {
                                 @ContributionRow(row)
                             }
@@ -292,8 +292,8 @@ else
     private static string? Fill(decimal? balance, UpdateAccount account)
         => balance is { } value ? Fmt.Number(account.IsDebt ? -value : value) : null;
 
-    private decimal RowTotal(bool hysa)
-        => _rows.Where(r => r.On && (r.Kind == AccountKind.Hysa) == hysa)
+    private decimal RowTotal(bool savings)
+        => _rows.Where(r => r.On && (r.Kind == AccountKind.Savings) == savings)
             .Sum(r => Fmt.TryReadAmount(r.Amount, out var amount) ? amount : 0);
 
     // A preview while typing. The saved figures come from the API.

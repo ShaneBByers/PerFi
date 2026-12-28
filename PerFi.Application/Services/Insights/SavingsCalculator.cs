@@ -5,7 +5,7 @@ namespace PerFi.Application.Services.Insights;
 
 internal static class SavingsCalculator
 {
-    private static readonly AccountKind[] InvestedKinds = [AccountKind.Plan401k, AccountKind.Ira, AccountKind.Hsa, AccountKind.Brokerage];
+    private static readonly AccountKind[] InvestedKinds = [AccountKind.Plan401k, AccountKind.IRA, AccountKind.HSA, AccountKind.Brokerage];
 
     private sealed record Item(DateOnly Date, decimal Amount, ContributionContributorType Contributor, LedgerAccount Account);
 
@@ -33,7 +33,7 @@ internal static class SavingsCalculator
         return dates.Count == 0 ? data.Today.Year : dates.Max().Year;
     }
 
-    // Invested and full-year figures for one year. HYSA and "Other" contributions are not savings here.
+    // Invested and full-year figures for one year. Savings and "Other" account contributions are not savings here.
     public static (ContributionTotals SoFar, ContributionTotals Full) Totals(FinanceData data, int year)
     {
         var built = Build(data, new Ledger(data), year);
@@ -108,8 +108,8 @@ internal static class SavingsCalculator
             byYear,
             kinds,
             entries,
-            ledger.Total(ledger.Last, a => a.Kind == AccountKind.Hysa),
-            entries.Where(e => e.Kind == AccountKind.Hysa).Sum(e => e.Amount));
+            ledger.Total(ledger.Last, a => a.Kind == AccountKind.Savings),
+            entries.Where(e => e.Kind == AccountKind.Savings).Sum(e => e.Amount));
     }
 
     private static Year Build(FinanceData data, Ledger ledger, int year)
@@ -264,17 +264,17 @@ internal static class SavingsCalculator
             })
             .ToList();
 
-        decimal PerYear(ContributionContributorType contributor, bool hysa)
-            => lines.Where(l => l.Contributor == contributor && (l.Kind == AccountKind.Hysa) == hysa).Sum(l => l.PerYear);
+        decimal PerYear(ContributionContributorType contributor, bool savings)
+            => lines.Where(l => l.Contributor == contributor && (l.Kind == AccountKind.Savings) == savings).Sum(l => l.PerYear);
 
-        var you = PerYear(ContributionContributorType.Self, hysa: false);
-        var employer = PerYear(ContributionContributorType.Employer, hysa: false);
+        var you = PerYear(ContributionContributorType.Self, savings: false);
+        var employer = PerYear(ContributionContributorType.Employer, savings: false);
 
         return new PlanOverview(
             you,
             employer,
             you + employer,
-            lines.Where(l => l.Kind == AccountKind.Hysa).Sum(l => l.PerYear),
+            lines.Where(l => l.Kind == AccountKind.Savings).Sum(l => l.PerYear),
             lines,
             [.. ledger.Accounts.Select(a => new PlanAccount(a.Id, a.Name, a.Kind))]);
     }

@@ -7,16 +7,14 @@ public sealed record ChangeBreakdown(
     decimal Other,
     decimal Market,
     decimal NewAccounts,
-    decimal Property,
+    decimal Assets,
     decimal Debt,
-    decimal Cash,
-    decimal Hysa,
+    decimal Checking,
+    decimal Savings,
     decimal OtherAccounts,
     decimal Net);
 
 public sealed record DatedValue(DateOnly Date, decimal Value);
-
-public sealed record AccountTypeKind(int AccountTypeId, AccountKind Kind);
 
 public sealed record AccountAmount(int AccountId, string Name, decimal Balance, decimal Change);
 

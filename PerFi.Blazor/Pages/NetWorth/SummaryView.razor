@@ -24,7 +24,7 @@
         if (View.SeparateCharts)
         {
             <div class="grid3">
-                @foreach (var group in data.Groups.Where(g => g.Group != AccountGroup.Hysa))
+                @foreach (var group in data.Groups.Where(g => g.Group != AccountGroup.Savings))
                 {
                     <Card Title="@Labels.Group(group.Group)" @key="group.Group">
                         <div class="mid">@Fmt.Money(group.Now)</div>
@@ -38,11 +38,11 @@
                     </Card>
                 }
             </div>
-            @foreach (var group in data.Groups.Where(g => g.Group == AccountGroup.Hysa))
+            @foreach (var group in data.Groups.Where(g => g.Group == AccountGroup.Savings))
             {
                 <section class="pf-card quiet">
                     <details>
-                        <summary>HYSA @Fmt.Money(group.Now) <span class="@Fmt.Tone(group.Now - group.Then)">@Fmt.Delta(group.Now - group.Then)</span></summary>
+                        <summary>Savings @Fmt.Money(group.Now) <span class="@Fmt.Tone(group.Now - group.Then)">@Fmt.Delta(group.Now - group.Then)</span></summary>
                         @AccountLines(group)
                     </details>
                 </section>

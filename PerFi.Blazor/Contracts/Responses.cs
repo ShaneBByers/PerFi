@@ -19,13 +19,9 @@ public enum PayCycleType
     Monthly
 }
 
-public sealed record AccountTypeGroupResponse(int Id, string Name, int DisplayOrder);
-
-public sealed record AccountTypeResponse(int Id, string Name, int DisplayOrderInGroup, AccountTypeGroupResponse Group);
-
 public sealed record InstitutionIdentityResponse(int Id, string Name);
 
-public sealed record AccountResponse(int Id, string Name, int DisplayOrderInGroup, InstitutionIdentityResponse Institution, AccountTypeResponse Type, decimal ExpectedAnnualGrowthPercentage);
+public sealed record AccountResponse(int Id, string Name, int DisplayOrder, InstitutionIdentityResponse Institution, AccountKind Kind, decimal ExpectedAnnualGrowthPercentage);
 
 public sealed record InstitutionResponse(int Id, string Name, int DisplayOrder, IReadOnlyList<AccountResponse> Accounts);
 

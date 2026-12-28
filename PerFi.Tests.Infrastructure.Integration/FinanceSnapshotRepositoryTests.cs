@@ -53,26 +53,6 @@ public sealed class FinanceSnapshotRepositoryTests
     {
         dbContext.Users.Add(new ApplicationUser { Id = FakeCurrentUserService.DefaultUserId, UserName = "test-user" });
 
-        var group = new AccountTypeGroupEntity
-        {
-            Id = 1,
-            Name = "Assets",
-            UserId = FakeCurrentUserService.DefaultUserId,
-            AccountTypes = []
-        };
-
-        var type = new AccountTypeEntity
-        {
-            Id = 1,
-            Name = "Checking",
-            UserId = FakeCurrentUserService.DefaultUserId,
-            AccountTypeGroupId = 1,
-            AccountTypeGroup = group,
-            Accounts = []
-        };
-
-        group.AccountTypes.Add(type);
-
         var institution = new InstitutionEntity
         {
             Id = 1,
@@ -85,15 +65,12 @@ public sealed class FinanceSnapshotRepositoryTests
         {
             Id = 1,
             Name = "Main Checking",
-            UserId = FakeCurrentUserService.DefaultUserId,
             InstitutionId = 1,
             Institution = institution,
-            AccountTypeId = 1,
-            AccountType = type
+            Kind = AccountKind.Checking
         };
 
         institution.Accounts.Add(account);
-        type.Accounts.Add(account);
 
         var snapshot = new FinanceSnapshotEntity
         {
@@ -108,14 +85,11 @@ public sealed class FinanceSnapshotRepositoryTests
                     AccountId = 1,
                     Account = account,
                     FinanceSnapshotId = 1,
-                    UserId = FakeCurrentUserService.DefaultUserId,
                     Balance = 10m
                 }
             ]
         };
 
-        dbContext.AccountTypeGroups.Add(group);
-        dbContext.AccountTypes.Add(type);
         dbContext.Institutions.Add(institution);
         dbContext.Accounts.Add(account);
         dbContext.FinanceSnapshots.Add(snapshot);
@@ -168,15 +142,10 @@ public sealed class FinanceSnapshotRepositoryTests
             await setupContext.Database.EnsureCreatedAsync();
             setupContext.Users.Add(new ApplicationUser { Id = FakeCurrentUserService.DefaultUserId, UserName = "test-user" });
 
-            var group = new AccountTypeGroupEntity { Name = "Assets", UserId = FakeCurrentUserService.DefaultUserId, AccountTypes = [] };
-            var type = new AccountTypeEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, AccountTypeGroup = group, Accounts = [] };
-            group.AccountTypes.Add(type);
             var institution = new InstitutionEntity { Name = "Test Bank", UserId = FakeCurrentUserService.DefaultUserId, Accounts = [] };
-            var account = new AccountEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type };
+            var account = new AccountEntity { Name = "Checking", Institution = institution, Kind = AccountKind.Checking };
             institution.Accounts.Add(account);
 
-            setupContext.AccountTypeGroups.Add(group);
-            setupContext.AccountTypes.Add(type);
             setupContext.Institutions.Add(institution);
             setupContext.Accounts.Add(account);
             await setupContext.SaveChangesAsync();
@@ -186,7 +155,7 @@ public sealed class FinanceSnapshotRepositoryTests
         await using var dbContext = new PerFiDbContext(options);
         var repository = new FinanceSnapshotRepository(dbContext, new FakeCurrentUserService());
 
-        var domainAccount = new PerFi.Domain.Entities.Account(accountId, "Checking", new PerFi.Domain.Entities.AccountType("Checking", new PerFi.Domain.Entities.AccountTypeGroup("Assets")));
+        var domainAccount = new PerFi.Domain.Entities.Account(accountId, "Checking", AccountKind.Checking);
         var snapshot = new PerFi.Domain.Entities.FinanceSnapshot(
             new DateOnly(2026, 8, 9),
             [new PerFi.Domain.Entities.AccountBalance(domainAccount, 250m)]);
@@ -305,7 +274,7 @@ public sealed class FinanceSnapshotRepositoryTests
         await using var dbContext = new PerFiDbContext(options);
         var repository = new FinanceSnapshotRepository(dbContext, new FakeCurrentUserService());
 
-        var domainAccount = new PerFi.Domain.Entities.Account(99, "Checking", new PerFi.Domain.Entities.AccountType("Checking", new PerFi.Domain.Entities.AccountTypeGroup("Assets")));
+        var domainAccount = new PerFi.Domain.Entities.Account(99, "Checking", AccountKind.Checking);
         var snapshot = new PerFi.Domain.Entities.FinanceSnapshot(
             new DateOnly(2026, 8, 9),
             [new PerFi.Domain.Entities.AccountBalance(domainAccount, 250m)]);

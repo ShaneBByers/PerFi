@@ -28,8 +28,7 @@ public class InstitutionTests
     [Fact]
     public void CreatingInstitution_WithIdOverload_SetsIdAndPassesThroughAccounts()
     {
-        var accountType = new AccountType("Checking", new AccountTypeGroup("Assets"));
-        var accounts = new List<Account> { new(1, "Checking", accountType, 9) };
+        var accounts = new List<Account> { new(1, "Checking", AccountKind.Checking, 9) };
 
         var institution = new Institution(9, "First Bank", accounts);
 

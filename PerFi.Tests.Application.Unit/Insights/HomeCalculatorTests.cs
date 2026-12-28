@@ -10,7 +10,7 @@ public class HomeCalculatorTests
     private const int Retirement = 1, Hysa = 2;
 
     private static FinanceData Data() => new Sample { Today = Sample.Day("2026-02-10") }
-        .Account(Retirement, "401k").Account(Hysa, "Savings")
+        .Account(Retirement, AccountKind.Plan401k).Account(Hysa, AccountKind.Savings)
         .Salary("2026-01-01", 130_000)
         .Plan(Retirement, "2026-01-01", perPayCycle: 500)
         .Entry("2026-01-23", (Retirement, 1000), (Hysa, 100))

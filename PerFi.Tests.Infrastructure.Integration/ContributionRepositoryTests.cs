@@ -32,22 +32,6 @@ public sealed class ContributionRepositoryTests
         string userId = FakeCurrentUserService.DefaultUserId,
         string namePrefix = "")
     {
-        var accountTypeGroup = new AccountTypeGroupEntity
-        {
-            Name = $"{namePrefix}Assets",
-            UserId = userId,
-            AccountTypes = []
-        };
-
-        var accountType = new AccountTypeEntity
-        {
-            Name = $"{namePrefix}Checking",
-            UserId = userId,
-            AccountTypeGroup = accountTypeGroup,
-            Accounts = []
-        };
-        accountTypeGroup.AccountTypes.Add(accountType);
-
         var institution = new InstitutionEntity
         {
             Name = $"{namePrefix}Bank",
@@ -58,15 +42,11 @@ public sealed class ContributionRepositoryTests
         var account = new AccountEntity
         {
             Name = $"{namePrefix}Account",
-            UserId = userId,
             Institution = institution,
-            AccountType = accountType
+            Kind = AccountKind.Checking
         };
         institution.Accounts.Add(account);
-        accountType.Accounts.Add(account);
 
-        dbContext.AccountTypeGroups.Add(accountTypeGroup);
-        dbContext.AccountTypes.Add(accountType);
         dbContext.Institutions.Add(institution);
         dbContext.Accounts.Add(account);
 
@@ -83,7 +63,6 @@ public sealed class ContributionRepositoryTests
             {
                 Date = new DateOnly(2026, 1, 2),
                 Amount = 10m,
-                UserId = FakeCurrentUserService.DefaultUserId,
                 Contributor = ContributionContributorType.Self,
                 Account = myAccount
             });
@@ -94,7 +73,6 @@ public sealed class ContributionRepositoryTests
             {
                 Date = new DateOnly(2026, 1, 3),
                 Amount = 99m,
-                UserId = "other-user",
                 Contributor = ContributionContributorType.Employer,
                 Account = otherAccount
             });
@@ -123,7 +101,6 @@ public sealed class ContributionRepositoryTests
                 Id = 1,
                 Date = new DateOnly(2026, 1, 1),
                 Amount = 5m,
-                UserId = "other-user",
                 Contributor = ContributionContributorType.Self,
                 Account = otherAccount
             });
@@ -229,7 +206,6 @@ public sealed class ContributionRepositoryTests
             {
                 Date = new DateOnly(2026, 1, 1),
                 Amount = 2m,
-                UserId = FakeCurrentUserService.DefaultUserId,
                 Contributor = ContributionContributorType.Self,
                 Account = account
             });
@@ -256,6 +232,43 @@ public sealed class ContributionRepositoryTests
         Assert.Equal(88m, updated!.Amount);
         Assert.Equal(updatedAccountId, updated.AccountId);
         Assert.Equal(ContributionContributorType.Other, updated.Contributor);
+    }
+
+    [Fact]
+    public async Task WritesAgainstAnotherUsersData_ReturnFailureAndChangeNothing()
+    {
+        int accountId = 0;
+        int contributionId = 0;
+        var options = await CreateSeededOptionsAsync(dbContext =>
+        {
+            dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
+            var contribution = new ContributionEntity
+            {
+                Date = new DateOnly(2026, 1, 1),
+                Amount = 5m,
+                Contributor = ContributionContributorType.Self,
+                Account = SeedBaseGraph(dbContext, "other-user", "Other ")
+            };
+            dbContext.Contributions.Add(contribution);
+            dbContext.SaveChangesAsync().GetAwaiter().GetResult();
+            accountId = contribution.AccountId;
+            contributionId = contribution.Id;
+            return Task.CompletedTask;
+        });
+
+        await using var dbContext = new PerFiDbContext(options);
+        var repository = new ContributionRepository(dbContext, new FakeCurrentUserService());
+
+        var added = await repository.AddContributionAsync(new Contribution(
+            new DateOnly(2026, 2, 1), 1m, ContributionContributorType.Self, accountId));
+        var updated = await repository.UpdateContributionAsync(new Contribution(
+            contributionId, new DateOnly(2026, 2, 1), 1m, ContributionContributorType.Self, accountId));
+        var deleted = await repository.DeleteContributionAsync(contributionId);
+
+        Assert.True(added.IsFailure);
+        Assert.True(updated.IsFailure);
+        Assert.True(deleted.IsFailure);
+        Assert.Equal(5m, Assert.Single(await dbContext.Contributions.AsNoTracking().ToListAsync()).Amount);
     }
 
     [Fact]
@@ -287,7 +300,6 @@ public sealed class ContributionRepositoryTests
             {
                 Date = new DateOnly(2026, 1, 1),
                 Amount = 11m,
-                UserId = FakeCurrentUserService.DefaultUserId,
                 Contributor = ContributionContributorType.Self,
                 Account = account
             });

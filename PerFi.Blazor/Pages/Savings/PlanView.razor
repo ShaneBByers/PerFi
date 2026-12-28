@@ -15,7 +15,7 @@
 
     <Card Title="Current elections">
         @Head()
-        @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Hysa))
+        @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Savings))
         {
             @Row(line)
         }
@@ -29,13 +29,13 @@
         }
     </Card>
 
-    @if (data.Lines.Any(l => l.Kind == AccountKind.Hysa))
+    @if (data.Lines.Any(l => l.Kind == AccountKind.Savings))
     {
         <section class="pf-card quiet">
-            <details open="@(_line?.Kind == AccountKind.Hysa)">
-                <summary>HYSA · @Fmt.Money(data.HysaPerYear) / year</summary>
+            <details open="@(_line?.Kind == AccountKind.Savings)">
+                <summary>Savings · @Fmt.Money(data.SavingsPerYear) / year</summary>
                 @Head()
-                @foreach (var line in data.Lines.Where(l => l.Kind == AccountKind.Hysa))
+                @foreach (var line in data.Lines.Where(l => l.Kind == AccountKind.Savings))
                 {
                     @Row(line)
                 }

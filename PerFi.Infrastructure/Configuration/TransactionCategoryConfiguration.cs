@@ -16,11 +16,5 @@ internal sealed class TransactionCategoryConfiguration : IEntityTypeConfiguratio
             .HasForeignKey(category => category.TransactionCategoryGroupId)
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired();
-
-        entity.HasOne<ApplicationUser>()
-            .WithMany()
-            .HasForeignKey(category => category.UserId)
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired();
     }
 }

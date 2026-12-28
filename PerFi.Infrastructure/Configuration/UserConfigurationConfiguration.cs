@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PerFi.Domain.Entities;
 using PerFi.Infrastructure.Entities;
 
 namespace PerFi.Infrastructure.Configuration;
@@ -15,6 +16,8 @@ internal sealed class UserConfigurationConfiguration : IEntityTypeConfiguration<
             .HasColumnType("decimal(18,4)");
         entity.Property(configuration => configuration.ExpectedAnnualInflationPercentage)
             .HasColumnType("decimal(18,4)");
+
+        entity.HasLookup<UserConfigurationEntity, PayCycleType>(nameof(UserConfigurationEntity.PayCycleType));
 
         entity.HasOne<ApplicationUser>()
             .WithMany()

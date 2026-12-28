@@ -23,13 +23,13 @@ internal static class ContributionLimits
         return kind switch
         {
             AccountKind.Plan401k => limits.Plan401k,
-            AccountKind.Ira => limits.Ira,
-            AccountKind.Hsa => limits.Hsa,
+            AccountKind.IRA => limits.Ira,
+            AccountKind.HSA => limits.Hsa,
             _ => null
         };
     }
 
     public static bool Counts(AccountKind kind, ContributionContributorType contributor)
         => contributor == ContributionContributorType.Self
-            || (kind == AccountKind.Hsa && contributor == ContributionContributorType.Employer);
+            || (kind == AccountKind.HSA && contributor == ContributionContributorType.Employer);
 }

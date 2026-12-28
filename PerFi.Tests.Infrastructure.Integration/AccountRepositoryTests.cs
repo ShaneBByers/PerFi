@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using PerFi.Domain.Entities;
 using PerFi.Infrastructure;
 using PerFi.Infrastructure.Entities;
 using PerFi.Infrastructure.Services;
@@ -26,31 +27,27 @@ public sealed class AccountRepositoryTests
         return options;
     }
 
-    private static (AccountTypeGroupEntity Group, AccountTypeEntity Type, InstitutionEntity Institution) SeedBaseGraph(PerFiDbContext dbContext, string userId = FakeCurrentUserService.DefaultUserId)
+    private static InstitutionEntity SeedInstitution(PerFiDbContext dbContext, string userId = FakeCurrentUserService.DefaultUserId, string name = "First Bank")
     {
-        var group = new AccountTypeGroupEntity { Name = "Assets", UserId = userId, AccountTypes = [] };
-        var type = new AccountTypeEntity { Name = "Checking", UserId = userId, AccountTypeGroup = group, Accounts = [] };
-        group.AccountTypes.Add(type);
-        var institution = new InstitutionEntity { Name = "First Bank", UserId = userId, Accounts = [] };
-
-        dbContext.AccountTypeGroups.Add(group);
-        dbContext.AccountTypes.Add(type);
+        var institution = new InstitutionEntity { Name = name, UserId = userId, Accounts = [] };
         dbContext.Institutions.Add(institution);
-
-        return (group, type, institution);
+        return institution;
     }
+
+    private static AccountEntity CreateAccountEntity(InstitutionEntity institution, string name, int displayOrder = 0)
+        => new() { Name = name, DisplayOrder = displayOrder, Institution = institution, Kind = AccountKind.Checking };
 
     [Fact]
     public async Task GetAllAccountsAsync_OnlyReturnsCurrentUsersAccounts()
     {
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, institution) = SeedBaseGraph(dbContext);
-            institution.Accounts.Add(new AccountEntity { Name = "Mine", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type });
+            var institution = SeedInstitution(dbContext);
+            institution.Accounts.Add(CreateAccountEntity(institution, "Mine"));
 
             dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
-            var (_, otherType, otherInstitution) = SeedBaseGraph(dbContext, "other-user");
-            otherInstitution.Accounts.Add(new AccountEntity { Name = "TheirsToo", UserId = "other-user", Institution = otherInstitution, AccountType = otherType });
+            var otherInstitution = SeedInstitution(dbContext, "other-user");
+            otherInstitution.Accounts.Add(CreateAccountEntity(otherInstitution, "TheirsToo"));
 
             return Task.CompletedTask;
         });
@@ -70,28 +67,29 @@ public sealed class AccountRepositoryTests
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
             dbContext.Users.Add(new ApplicationUser { Id = "other-user", UserName = "other" });
-            var (_, type, institution) = SeedBaseGraph(dbContext, "other-user");
-            institution.Accounts.Add(new AccountEntity { Id = 1, Name = "Theirs", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type });
+            var institution = SeedInstitution(dbContext, "other-user");
+            var account = CreateAccountEntity(institution, "Theirs");
+            account.Id = 1;
+            institution.Accounts.Add(account);
             return Task.CompletedTask;
         });
 
         await using var dbContext = new PerFiDbContext(options);
         var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
 
-        var account = await repository.GetAccountByIdAsync(1);
+        var result = await repository.GetAccountByIdAsync(1);
 
-        Assert.Null(account);
+        Assert.Null(result);
     }
 
     [Fact]
     public async Task AddAccountAsync_WithMissingInstitution_ReturnsFailure()
     {
-        var options = await CreateSeededOptionsAsync(dbContext => { SeedBaseGraph(dbContext); return Task.CompletedTask; });
+        var options = await CreateSeededOptionsAsync(dbContext => { SeedInstitution(dbContext); return Task.CompletedTask; });
         await using var dbContext = new PerFiDbContext(options);
         var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
 
-        var accountType = new PerFi.Domain.Entities.AccountType(1, "Checking", new PerFi.Domain.Entities.AccountTypeGroup(1, "Assets"));
-        var result = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("Checking", accountType), 99);
+        var result = await repository.AddAccountAsync(new Account("Checking", AccountKind.Checking), 99);
 
         Assert.True(result.IsFailure);
     }
@@ -99,37 +97,35 @@ public sealed class AccountRepositoryTests
     [Fact]
     public async Task AddAccountAsync_WithValidData_AssignsNextDisplayOrder()
     {
-        int institutionId = 0, accountTypeId = 0;
+        int institutionId = 0;
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, institution) = SeedBaseGraph(dbContext);
-            institution.Accounts.Add(new AccountEntity { Name = "Existing", DisplayOrderInGroup = 1, UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type });
+            var institution = SeedInstitution(dbContext);
+            institution.Accounts.Add(CreateAccountEntity(institution, "Existing", 1));
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
             institutionId = institution.Id;
-            accountTypeId = type.Id;
             return Task.CompletedTask;
         });
 
         await using var dbContext = new PerFiDbContext(options);
         var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
 
-        var accountType = new PerFi.Domain.Entities.AccountType(accountTypeId, "Checking", new PerFi.Domain.Entities.AccountTypeGroup(1, "Assets"));
-        var result = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("New Account", accountType), institutionId);
+        var result = await repository.AddAccountAsync(new Account("New Account", AccountKind.Plan401k), institutionId);
 
         Assert.True(result.IsSuccess);
         var created = await repository.GetAccountByIdAsync(result.Value);
-        Assert.Equal(2, created!.DisplayOrderInGroup);
+        Assert.Equal(2, created!.DisplayOrder);
+        Assert.Equal(AccountKind.Plan401k, created.Kind);
     }
 
     [Fact]
     public async Task UpdateAccountAsync_WhenMissing_ReturnsFailure()
     {
-        var options = await CreateSeededOptionsAsync(dbContext => { SeedBaseGraph(dbContext); return Task.CompletedTask; });
+        var options = await CreateSeededOptionsAsync(dbContext => { SeedInstitution(dbContext); return Task.CompletedTask; });
         await using var dbContext = new PerFiDbContext(options);
         var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
 
-        var accountType = new PerFi.Domain.Entities.AccountType(1, "Checking", new PerFi.Domain.Entities.AccountTypeGroup(1, "Assets"));
-        var result = await repository.UpdateAccountAsync(new PerFi.Domain.Entities.Account(99, "Checking", accountType), 1);
+        var result = await repository.UpdateAccountAsync(new Account(99, "Checking", AccountKind.Checking), 1);
 
         Assert.True(result.IsFailure);
     }
@@ -140,8 +136,8 @@ public sealed class AccountRepositoryTests
         int accountId = 0;
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, institution) = SeedBaseGraph(dbContext);
-            var account = new AccountEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type };
+            var institution = SeedInstitution(dbContext);
+            var account = CreateAccountEntity(institution, "Checking");
             institution.Accounts.Add(account);
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
             accountId = account.Id;
@@ -150,7 +146,7 @@ public sealed class AccountRepositoryTests
             {
                 Date = new DateOnly(2026, 1, 1),
                 UserId = FakeCurrentUserService.DefaultUserId,
-                AccountBalances = [new AccountBalanceEntity { AccountId = accountId, Account = account, UserId = FakeCurrentUserService.DefaultUserId, Balance = 5m }]
+                AccountBalances = [new AccountBalanceEntity { AccountId = accountId, Account = account, Balance = 5m }]
             });
 
             return Task.CompletedTask;
@@ -171,8 +167,8 @@ public sealed class AccountRepositoryTests
         int accountId = 0;
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, institution) = SeedBaseGraph(dbContext);
-            var account = new AccountEntity { Name = "Checking", UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type };
+            var institution = SeedInstitution(dbContext);
+            var account = CreateAccountEntity(institution, "Checking");
             institution.Accounts.Add(account);
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
             accountId = account.Id;
@@ -193,9 +189,9 @@ public sealed class AccountRepositoryTests
         var ids = new List<int>();
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, institution) = SeedBaseGraph(dbContext);
-            var first = new AccountEntity { Name = "First", DisplayOrderInGroup = 1, UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type };
-            var second = new AccountEntity { Name = "Second", DisplayOrderInGroup = 2, UserId = FakeCurrentUserService.DefaultUserId, Institution = institution, AccountType = type };
+            var institution = SeedInstitution(dbContext);
+            var first = CreateAccountEntity(institution, "First", 1);
+            var second = CreateAccountEntity(institution, "Second", 2);
             institution.Accounts.Add(first);
             institution.Accounts.Add(second);
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
@@ -217,32 +213,29 @@ public sealed class AccountRepositoryTests
     [Fact]
     public async Task AddAccountAsync_ForDifferentInstitutions_ScopesDisplayOrderPerInstitution()
     {
-        int firstInstitutionId = 0, secondInstitutionId = 0, accountTypeId = 0;
+        int firstInstitutionId = 0, secondInstitutionId = 0;
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, firstInstitution) = SeedBaseGraph(dbContext);
-            var secondInstitution = new InstitutionEntity { Name = "Second Bank", UserId = FakeCurrentUserService.DefaultUserId, Accounts = [] };
-            dbContext.Institutions.Add(secondInstitution);
+            var firstInstitution = SeedInstitution(dbContext);
+            var secondInstitution = SeedInstitution(dbContext, name: "Second Bank");
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
             firstInstitutionId = firstInstitution.Id;
             secondInstitutionId = secondInstitution.Id;
-            accountTypeId = type.Id;
             return Task.CompletedTask;
         });
 
         await using var dbContext = new PerFiDbContext(options);
         var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
-        var accountType = new PerFi.Domain.Entities.AccountType(accountTypeId, "Checking", new PerFi.Domain.Entities.AccountTypeGroup(1, "Assets"));
 
-        var firstInstitutionFirstAccount = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("First-1", accountType), firstInstitutionId);
-        var firstInstitutionSecondAccount = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("First-2", accountType), firstInstitutionId);
-        var secondInstitutionFirstAccount = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("Second-1", accountType), secondInstitutionId);
-        var secondInstitutionSecondAccount = await repository.AddAccountAsync(new PerFi.Domain.Entities.Account("Second-2", accountType), secondInstitutionId);
+        var firstInstitutionFirstAccount = await repository.AddAccountAsync(new Account("First-1", AccountKind.Checking), firstInstitutionId);
+        var firstInstitutionSecondAccount = await repository.AddAccountAsync(new Account("First-2", AccountKind.Checking), firstInstitutionId);
+        var secondInstitutionFirstAccount = await repository.AddAccountAsync(new Account("Second-1", AccountKind.Checking), secondInstitutionId);
+        var secondInstitutionSecondAccount = await repository.AddAccountAsync(new Account("Second-2", AccountKind.Checking), secondInstitutionId);
 
-        Assert.Equal(1, (await repository.GetAccountByIdAsync(firstInstitutionFirstAccount.Value))!.DisplayOrderInGroup);
-        Assert.Equal(2, (await repository.GetAccountByIdAsync(firstInstitutionSecondAccount.Value))!.DisplayOrderInGroup);
-        Assert.Equal(1, (await repository.GetAccountByIdAsync(secondInstitutionFirstAccount.Value))!.DisplayOrderInGroup);
-        Assert.Equal(2, (await repository.GetAccountByIdAsync(secondInstitutionSecondAccount.Value))!.DisplayOrderInGroup);
+        Assert.Equal(1, (await repository.GetAccountByIdAsync(firstInstitutionFirstAccount.Value))!.DisplayOrder);
+        Assert.Equal(2, (await repository.GetAccountByIdAsync(firstInstitutionSecondAccount.Value))!.DisplayOrder);
+        Assert.Equal(1, (await repository.GetAccountByIdAsync(secondInstitutionFirstAccount.Value))!.DisplayOrder);
+        Assert.Equal(2, (await repository.GetAccountByIdAsync(secondInstitutionSecondAccount.Value))!.DisplayOrder);
     }
 
     [Fact]
@@ -251,12 +244,11 @@ public sealed class AccountRepositoryTests
         var ids = new List<int>();
         var options = await CreateSeededOptionsAsync(dbContext =>
         {
-            var (_, type, firstInstitution) = SeedBaseGraph(dbContext);
-            var secondInstitution = new InstitutionEntity { Name = "Second Bank", UserId = FakeCurrentUserService.DefaultUserId, Accounts = [] };
-            var first = new AccountEntity { Name = "First", DisplayOrderInGroup = 1, UserId = FakeCurrentUserService.DefaultUserId, Institution = firstInstitution, AccountType = type };
-            var second = new AccountEntity { Name = "Second", DisplayOrderInGroup = 1, UserId = FakeCurrentUserService.DefaultUserId, Institution = secondInstitution, AccountType = type };
+            var firstInstitution = SeedInstitution(dbContext);
+            var secondInstitution = SeedInstitution(dbContext, name: "Second Bank");
+            var first = CreateAccountEntity(firstInstitution, "First", 1);
+            var second = CreateAccountEntity(secondInstitution, "Second", 1);
             firstInstitution.Accounts.Add(first);
-            dbContext.Institutions.Add(secondInstitution);
             dbContext.Accounts.Add(second);
             dbContext.SaveChangesAsync().GetAwaiter().GetResult();
             ids.Add(first.Id);

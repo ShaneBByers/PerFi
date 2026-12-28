@@ -5,20 +5,13 @@ namespace PerFi.Application.Services.Insights;
 
 internal static class Milestones
 {
-    public static decimal StepFor(MilestoneSeries series) => series switch
-    {
-        MilestoneSeries.NetWorth => 50_000,
-        MilestoneSeries.Invested or MilestoneSeries.Retirement => 25_000,
-        _ => 5_000
-    };
+    public static decimal StepFor(GoalMeasure series) => series == GoalMeasure.NetWorth ? 50_000 : 25_000;
 
-    public static decimal Value(Ledger ledger, MilestoneSeries series, int index) => series switch
+    public static decimal Value(Ledger ledger, GoalMeasure series, int index) => series switch
     {
-        MilestoneSeries.NetWorth => ledger.Total(index),
-        MilestoneSeries.Invested => ledger.Total(index, account => account.IsInvested),
-        MilestoneSeries.Retirement => ledger.Total(index, account => account.Group == AccountGroup.Retirement),
-        MilestoneSeries.Health => ledger.Total(index, account => account.Group == AccountGroup.Health),
-        _ => ledger.Total(index, account => account.Group == AccountGroup.Investing)
+        GoalMeasure.AllInvestments => ledger.Total(index, account => account.IsInvested),
+        GoalMeasure.RetirementAccounts => ledger.Total(index, account => account.Group == AccountGroup.Retirement),
+        _ => ledger.Total(index)
     };
 
     public static int? AgeAt(UserConfiguration? configuration, DateOnly date)
@@ -31,7 +24,7 @@ internal static class Milestones
     }
 
     // Levels first passed after the first entry, then an estimate for the next one.
-    public static IReadOnlyList<MilestoneLevel> Levels(Ledger ledger, UserConfiguration? configuration, MilestoneSeries series)
+    public static IReadOnlyList<MilestoneLevel> Levels(Ledger ledger, UserConfiguration? configuration, GoalMeasure series)
     {
         if (ledger.Count == 0)
             return [];

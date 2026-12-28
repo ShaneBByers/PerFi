@@ -136,7 +136,7 @@ internal static class UpdateFormCalculator
                     item.Institution?.Name ?? "Other",
                     [
                         .. item.Accounts
-                            .OrderBy(account => account.DisplayOrderInGroup)
+                            .OrderBy(account => account.DisplayOrder)
                             .ThenBy(account => account.Name, StringComparer.OrdinalIgnoreCase)
                             .Select(account => accounts[account.Id])
                             .Select(account => new UpdateAccount(

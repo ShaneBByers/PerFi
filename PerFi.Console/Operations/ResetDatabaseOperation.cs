@@ -10,8 +10,6 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
     {
         var institutionCount = await dbContext.Institutions.CountAsync(cancellationToken);
         var accountCount = await dbContext.Accounts.CountAsync(cancellationToken);
-        var accountTypeCount = await dbContext.AccountTypes.CountAsync(cancellationToken);
-        var accountTypeGroupCount = await dbContext.AccountTypeGroups.CountAsync(cancellationToken);
         var snapshotCount = await dbContext.FinanceSnapshots.CountAsync(cancellationToken);
         var balanceCount = await dbContext.AccountBalances.CountAsync(cancellationToken);
         var transactionCount = await dbContext.Transactions.CountAsync(cancellationToken);
@@ -29,8 +27,6 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         System.Console.WriteLine($"- Contributions: {contributionCount}");
         System.Console.WriteLine($"- Accounts: {accountCount}");
         System.Console.WriteLine($"- Institutions: {institutionCount}");
-        System.Console.WriteLine($"- AccountTypes: {accountTypeCount}");
-        System.Console.WriteLine($"- AccountTypeGroups: {accountTypeGroupCount}");
         System.Console.WriteLine($"- TransactionCategories: {transactionCategoryCount}");
         System.Console.WriteLine($"- TransactionCategoryGroups: {transactionCategoryGroupCount}");
         System.Console.WriteLine($"- UserConfigurations: {userConfigCount}");
@@ -59,8 +55,6 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         await dbContext.Contributions.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Accounts.ExecuteDeleteAsync(cancellationToken);
         await dbContext.Institutions.ExecuteDeleteAsync(cancellationToken);
-        await dbContext.AccountTypes.ExecuteDeleteAsync(cancellationToken);
-        await dbContext.AccountTypeGroups.ExecuteDeleteAsync(cancellationToken);
         await dbContext.TransactionCategories.ExecuteDeleteAsync(cancellationToken);
         await dbContext.TransactionCategoryGroups.ExecuteDeleteAsync(cancellationToken);
         await dbContext.SalaryProgressions.ExecuteDeleteAsync(cancellationToken);

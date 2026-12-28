@@ -35,18 +35,6 @@ builder.Services.AddHttpClient(HttpClientNames.AuthenticatedApiClient, client =>
 }).AddHttpMessageHandler<CookieRequestHandler>()
 	.AddHttpMessageHandler<AuthMessageHandler>();
 
-builder.Services.AddHttpClient<IAccountTypesApiClient, AccountTypesApiClient>(client =>
-{
-	client.BaseAddress = new Uri(apiBaseUrl);
-}).AddHttpMessageHandler<CookieRequestHandler>()
-	.AddHttpMessageHandler<AuthMessageHandler>();
-
-builder.Services.AddHttpClient<IAccountTypeGroupsApiClient, AccountTypeGroupsApiClient>(client =>
-{
-	client.BaseAddress = new Uri(apiBaseUrl);
-}).AddHttpMessageHandler<CookieRequestHandler>()
-	.AddHttpMessageHandler<AuthMessageHandler>();
-
 builder.Services.AddHttpClient<IInstitutionsApiClient, InstitutionsApiClient>(client =>
 {
 	client.BaseAddress = new Uri(apiBaseUrl);

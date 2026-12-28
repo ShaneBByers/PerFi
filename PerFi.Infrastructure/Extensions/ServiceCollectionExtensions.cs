@@ -41,8 +41,6 @@ public static class ServiceCollectionExtensions
             .AddDefaultTokenProviders();
 
         services.AddScoped<IAccountRepository, AccountRepository>();
-        services.AddScoped<IAccountTypeGroupRepository, AccountTypeGroupRepository>();
-        services.AddScoped<IAccountTypeRepository, AccountTypeRepository>();
         services.AddScoped<IInstitutionRepository, InstitutionRepository>();
         services.AddScoped<IFinanceSnapshotRepository, FinanceSnapshotRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();

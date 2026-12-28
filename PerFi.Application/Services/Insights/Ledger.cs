@@ -29,12 +29,12 @@ internal sealed class Ledger
         Accounts =
         [
             .. data.Accounts
-                .Select(account => (Account: account, Kind: AccountKindMap.KindOf(account.Type.Name), Institution: institutions.GetValueOrDefault(account.InstitutionId)))
-                .OrderBy(item => AccountKindMap.GroupOf(item.Kind))
+                .Select(account => (Account: account, Institution: institutions.GetValueOrDefault(account.InstitutionId)))
+                .OrderBy(item => AccountKindMap.GroupOf(item.Account.Kind))
                 .ThenBy(item => item.Institution?.DisplayOrder ?? int.MaxValue)
-                .ThenBy(item => item.Account.DisplayOrderInGroup)
+                .ThenBy(item => item.Account.DisplayOrder)
                 .ThenBy(item => item.Account.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(item => new LedgerAccount(item.Account.Id, item.Account.Name, item.Kind, item.Institution?.Name ?? string.Empty))
+                .Select(item => new LedgerAccount(item.Account.Id, item.Account.Name, item.Account.Kind, item.Institution?.Name ?? string.Empty))
         ];
 
         var byEntry = snapshots
@@ -121,7 +121,7 @@ internal sealed class Ledger
     public ChangeBreakdown Step(int index, Func<LedgerAccount, bool>? filter = null)
     {
         decimal you = 0, employer = 0, other = 0, market = 0, added = 0;
-        decimal property = 0, debt = 0, cash = 0, hysa = 0, otherAccounts = 0;
+        decimal assets = 0, debt = 0, checking = 0, savings = 0, otherAccounts = 0;
 
         foreach (var account in Accounts)
         {
@@ -167,17 +167,17 @@ internal sealed class Ledger
 
             switch (account.Group)
             {
-                case AccountGroup.Property:
-                    property += delta;
+                case AccountGroup.Assets:
+                    assets += delta;
                     break;
                 case AccountGroup.Debt:
                     debt += delta;
                     break;
-                case AccountGroup.Cash:
-                    cash += delta;
+                case AccountGroup.Checking:
+                    checking += delta;
                     break;
-                case AccountGroup.Hysa:
-                    hysa += delta;
+                case AccountGroup.Savings:
+                    savings += delta;
                     break;
                 default:
                     otherAccounts += delta;
@@ -185,8 +185,8 @@ internal sealed class Ledger
             }
         }
 
-        var net = you + employer + other + market + added + property + debt + cash + hysa + otherAccounts;
-        return new ChangeBreakdown(you, employer, other, market, added, property, debt, cash, hysa, otherAccounts, net);
+        var net = you + employer + other + market + added + assets + debt + checking + savings + otherAccounts;
+        return new ChangeBreakdown(you, employer, other, market, added, assets, debt, checking, savings, otherAccounts, net);
     }
 
     public ChangeBreakdown Changes(int from, int to, Func<LedgerAccount, bool>? filter = null)
@@ -202,10 +202,10 @@ internal sealed class Ledger
                 total.Other + step.Other,
                 total.Market + step.Market,
                 total.NewAccounts + step.NewAccounts,
-                total.Property + step.Property,
+                total.Assets + step.Assets,
                 total.Debt + step.Debt,
-                total.Cash + step.Cash,
-                total.Hysa + step.Hysa,
+                total.Checking + step.Checking,
+                total.Savings + step.Savings,
                 total.OtherAccounts + step.OtherAccounts,
                 total.Net + step.Net);
         }

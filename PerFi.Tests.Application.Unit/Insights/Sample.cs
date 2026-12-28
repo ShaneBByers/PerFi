@@ -20,9 +20,9 @@ internal sealed class Sample
 
     public static DateOnly Day(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd");
 
-    public Sample Account(int id, string type, string? name = null)
+    public Sample Account(int id, AccountKind kind, string? name = null)
     {
-        _accounts.Add(new Account(id, name ?? $"{type} {id}", new AccountType(id, type, new AccountTypeGroup(1, "Group"))));
+        _accounts.Add(new Account(id, name ?? $"{kind} {id}", kind));
         return this;
     }
 

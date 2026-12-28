@@ -7,8 +7,7 @@ public class FinanceSnapshotTests
 {
     private static AccountBalance CreateBalance(int accountId, decimal balance = 10m)
     {
-        var accountType = new AccountType("Checking", new AccountTypeGroup("Assets"));
-        var account = new Account(accountId, "Checking", accountType, 1);
+        var account = new Account(accountId, "Checking", AccountKind.Checking, 1);
         return new AccountBalance(account, balance);
     }
 

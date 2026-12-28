@@ -1,11 +1,11 @@
 @using System.Globalization
 @inject InsightsApiClient Insights
 
-<Segmented Label="Series" Options="Series" Value="@_series.ToString()" ValueChanged="value => _series = Enum.Parse<MilestoneSeries>(value)" />
+<Segmented Label="Series" Options="Series" Value="@_series.ToString()" ValueChanged="value => _series = Enum.Parse<GoalMeasure>(value)" />
 
 <Loader T="MilestoneSummary" Key="@_series.ToString()" Load="Load" Context="data">
     @{
-        var name = Series.First(s => s.Value == data.Series.ToString()).Text;
+        var name = Labels.Measure(data.Series);
     }
     <div class="grid2">
         <Card Title="Levels">
@@ -58,15 +58,9 @@
 
 @code {
     private static readonly IReadOnlyList<(string Value, string Text)> Series =
-    [
-        (nameof(MilestoneSeries.NetWorth), "Net worth"),
-        (nameof(MilestoneSeries.Invested), "Invested"),
-        (nameof(MilestoneSeries.Retirement), "Retirement"),
-        (nameof(MilestoneSeries.Health), "Health"),
-        (nameof(MilestoneSeries.Investing), "Investing")
-    ];
+        [.. Enum.GetValues<GoalMeasure>().Select(measure => (measure.ToString(), Labels.Measure(measure)))];
 
-    private MilestoneSeries _series = MilestoneSeries.NetWorth;
+    private GoalMeasure _series = GoalMeasure.NetWorth;
 
     private Task<MilestoneSummary> Load() => Insights.GetAsync<MilestoneSummary>($"api/progress/milestones?series={_series}");
 

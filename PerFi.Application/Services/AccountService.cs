@@ -8,7 +8,6 @@ namespace PerFi.Application.Services;
 
 internal class AccountService(
     IAccountRepository accountRepository,
-    IAccountTypeRepository accountTypeRepository,
     IInstitutionRepository institutionRepository)
     : IAccountService
 {
@@ -23,17 +22,13 @@ internal class AccountService(
         if (command is null)
             return Result<Account>.Failure("Create account command cannot be null.");
 
-        var accountType = await accountTypeRepository.GetAccountTypeByIdAsync(command.AccountTypeId, cancellationToken);
-        if (accountType is null)
-            return Result<Account>.Failure($"Account type with ID '{command.AccountTypeId}' not found.");
-
         var institution = await institutionRepository.GetInstitutionByIdAsync(command.InstitutionId, cancellationToken);
         if (institution is null)
             return Result<Account>.Failure($"Institution with ID '{command.InstitutionId}' not found.");
 
         try
         {
-            var account = new Account(command.AccountName, accountType)
+            var account = new Account(command.AccountName, command.Kind)
             {
                 ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
             };
@@ -57,17 +52,13 @@ internal class AccountService(
         if (existing is null)
             return Result.Failure($"Account with ID '{command.AccountId}' not found.");
 
-        var accountType = await accountTypeRepository.GetAccountTypeByIdAsync(command.AccountTypeId, cancellationToken);
-        if (accountType is null)
-            return Result.Failure($"Account type with ID '{command.AccountTypeId}' not found.");
-
         var institution = await institutionRepository.GetInstitutionByIdAsync(command.InstitutionId, cancellationToken);
         if (institution is null)
             return Result.Failure($"Institution with ID '{command.InstitutionId}' not found.");
 
         try
         {
-            var account = new Account(command.AccountId, command.AccountName, accountType)
+            var account = new Account(command.AccountId, command.AccountName, command.Kind)
             {
                 ExpectedAnnualGrowthPercentage = command.ExpectedAnnualGrowthPercentage
             };

@@ -1,13 +1,26 @@
 namespace PerFi.Blazor.Contracts;
 
 // Mirrors the read models in PerFi.Domain. Enum ordinals are the wire format and must stay in sync.
-public enum AccountKind { Plan401k, Ira, Hsa, Brokerage, Hysa, Cash, Property, Mortgage, Loan, CreditCard, Other }
+public enum AccountKind
+{
+    Other = 0,
+    Plan401k = 1,
+    IRA = 2,
+    HSA = 3,
+    Brokerage = 4,
+    Savings = 5,
+    Checking = 6,
+    Asset = 7,
+    Mortgage = 8,
+    Loan = 9,
+    CreditCard = 10
+}
 
-public enum AccountGroup { Retirement, Health, Investing, Property, Debt, Cash, Hysa, Other }
+public enum AccountGroup { Retirement, HSA, Brokerage, Assets, Debt, Checking, Savings, Other }
 
 public sealed record ChangeBreakdown(
     decimal You, decimal Employer, decimal Other, decimal Market, decimal NewAccounts,
-    decimal Property, decimal Debt, decimal Cash, decimal Hysa, decimal OtherAccounts, decimal Net);
+    decimal Assets, decimal Debt, decimal Checking, decimal Savings, decimal OtherAccounts, decimal Net);
 
 public sealed record DatedValue(DateOnly Date, decimal Value);
 
@@ -58,7 +71,7 @@ public sealed record ContributionsYear(
     int Year, IReadOnlyList<int> Years, bool InProgress, int Paychecks, ContributionTotals SoFar, ContributionTotals FullYear,
     IReadOnlyList<PacePoint> Pace, IReadOnlyList<LimitStatus> Limits, IReadOnlyList<MonthContributions> Months,
     IReadOnlyList<YearContributions> ByYear, IReadOnlyList<KindContributions> Kinds, IReadOnlyList<ContributionEntry> Entries,
-    decimal HysaBalance, decimal HysaAdded);
+    decimal SavingsBalance, decimal SavingsAdded);
 
 public sealed record ContributionTotals(
     decimal You, decimal Employer, decimal Total, decimal? Gross, decimal? YourRate, decimal? EmployerRate, decimal? TotalRate);
@@ -76,7 +89,7 @@ public sealed record YearContributions(int Year, decimal You, decimal Employer, 
 public sealed record KindContributions(AccountKind Kind, decimal You, decimal Employer, decimal FullYear);
 
 public sealed record PlanOverview(
-    decimal YouPerYear, decimal EmployerPerYear, decimal TotalPerYear, decimal HysaPerYear,
+    decimal YouPerYear, decimal EmployerPerYear, decimal TotalPerYear, decimal SavingsPerYear,
     IReadOnlyList<PlanLine> Lines, IReadOnlyList<PlanAccount> Accounts);
 
 public sealed record PlanLine(
@@ -111,14 +124,14 @@ public sealed record DraftContribution(
     int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, DateOnly Date, decimal Amount, decimal? PlanAmount);
 
 // Progress
-public enum MilestoneSeries { NetWorth, Invested, Retirement, Health, Investing }
+public enum GoalMeasure { NetWorth, AllInvestments, RetirementAccounts }
 
 public enum UpcomingType { Plan, Level, Debt, Age }
 
 public enum AgeEvent { RuleOf55, EarlyWithdrawal, SocialSecurity, Medicare, RequiredDistributions }
 
 public sealed record MilestoneSummary(
-    MilestoneSeries Series, IReadOnlyList<MilestoneLevel> Levels, IReadOnlyList<DatedRow> Birthdays,
+    GoalMeasure Series, IReadOnlyList<MilestoneLevel> Levels, IReadOnlyList<DatedRow> Birthdays,
     IReadOnlyList<DatedRow> NewYears, MilestoneRecords? Records);
 
 public sealed record MilestoneLevel(decimal Level, DateOnly Date, int? Age, int? MonthsTaken, bool IsEstimate);
@@ -131,7 +144,7 @@ public sealed record UpcomingSummary(IReadOnlyList<UpcomingItem> NextYear, IRead
 
 public sealed record UpcomingItem(
     DateOnly Date, UpcomingType Type, int? Age, string? AccountName, ContributionContributorType? Contributor,
-    AccountContributionPlanResponse? Plan, MilestoneSeries? Series, decimal? Level, AgeEvent? AgeEvent);
+    AccountContributionPlanResponse? Plan, GoalMeasure? Series, decimal? Level, AgeEvent? AgeEvent);
 
 public sealed record YearsSummary(DateOnly? FirstEntry, IReadOnlyList<YearRow> Years);
 
@@ -153,5 +166,3 @@ public sealed record RetirementOverview(
 public sealed record AgePoint(decimal Age, DateOnly Date, decimal Value);
 
 public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Balance);
-
-public sealed record AccountTypeKind(int AccountTypeId, AccountKind Kind);

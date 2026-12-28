@@ -1,5 +1,6 @@
 using PerFi.API.Requests;
 using PerFi.API.Validation;
+using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Insights;
 using Xunit;
 
@@ -10,7 +11,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithMissingName_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("   ", 1, 1, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("   ", 1, AccountKind.Checking, 0m);
 
         Assert.True(errors.ContainsKey("accountName"));
     }
@@ -18,23 +19,23 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateCreateAccountRequest_WithNonPositiveInstitutionId_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 0, 1, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 0, AccountKind.Checking, 0m);
 
         Assert.True(errors.ContainsKey("institutionId"));
     }
 
     [Fact]
-    public void ValidateCreateAccountRequest_WithNonPositiveAccountTypeId_ReturnsError()
+    public void ValidateCreateAccountRequest_WithUndefinedKind_ReturnsError()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, 0, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, (AccountKind)99, 0m);
 
-        Assert.True(errors.ContainsKey("accountTypeId"));
+        Assert.True(errors.ContainsKey("kind"));
     }
 
     [Fact]
     public void ValidateCreateAccountRequest_WithValidInput_ReturnsNoErrors()
     {
-        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, 1, 0m);
+        var errors = RequestValidator.ValidateCreateAccountRequest("Checking", 1, AccountKind.Checking, 0m);
 
         Assert.Empty(errors);
     }
@@ -42,7 +43,7 @@ public class RequestValidatorTests
     [Fact]
     public void ValidateUpdateAccountRequest_WithMissingName_ReturnsError()
     {
-        var errors = RequestValidator.ValidateUpdateAccountRequest(null, 1, 1, 0m);
+        var errors = RequestValidator.ValidateUpdateAccountRequest(null, 1, AccountKind.Checking, 0m);
 
         Assert.True(errors.ContainsKey("accountName"));
     }
@@ -59,46 +60,6 @@ public class RequestValidatorTests
     public void ValidateUpdateInstitutionRequest_WithValidName_ReturnsNoErrors()
     {
         var errors = RequestValidator.ValidateUpdateInstitutionRequest("First Bank");
-
-        Assert.Empty(errors);
-    }
-
-    [Fact]
-    public void ValidateCreateAccountTypeRequest_WithMissingName_ReturnsError()
-    {
-        var errors = RequestValidator.ValidateCreateAccountTypeRequest("   ", 1);
-
-        Assert.True(errors.ContainsKey("name"));
-    }
-
-    [Fact]
-    public void ValidateCreateAccountTypeRequest_WithNonPositiveGroupId_ReturnsError()
-    {
-        var errors = RequestValidator.ValidateCreateAccountTypeRequest("Checking", 0);
-
-        Assert.True(errors.ContainsKey("accountTypeGroupId"));
-    }
-
-    [Fact]
-    public void ValidateUpdateAccountTypeRequest_WithValidInput_ReturnsNoErrors()
-    {
-        var errors = RequestValidator.ValidateUpdateAccountTypeRequest("Checking", 1);
-
-        Assert.Empty(errors);
-    }
-
-    [Fact]
-    public void ValidateCreateAccountTypeGroupRequest_WithMissingName_ReturnsError()
-    {
-        var errors = RequestValidator.ValidateCreateAccountTypeGroupRequest(null);
-
-        Assert.True(errors.ContainsKey("name"));
-    }
-
-    [Fact]
-    public void ValidateUpdateAccountTypeGroupRequest_WithValidName_ReturnsNoErrors()
-    {
-        var errors = RequestValidator.ValidateUpdateAccountTypeGroupRequest("Assets");
 
         Assert.Empty(errors);
     }

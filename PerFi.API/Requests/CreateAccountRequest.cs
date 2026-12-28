@@ -1,7 +1,9 @@
+using PerFi.Domain.Entities;
+
 namespace PerFi.API.Requests;
 
 public record CreateAccountRequest(
     string AccountName,
     int InstitutionId,
-    int AccountTypeId,
+    AccountKind Kind,
     decimal ExpectedAnnualGrowthPercentage);

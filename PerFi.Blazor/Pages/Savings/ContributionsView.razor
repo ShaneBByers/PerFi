@@ -134,9 +134,9 @@
         </details>
     </section>
 
-    @if (data.HysaBalance != 0 || data.HysaAdded != 0)
+    @if (data.SavingsBalance != 0 || data.SavingsAdded != 0)
     {
-        <div class="small muted footnote">HYSA @Fmt.Money(data.HysaBalance) · @Fmt.Delta(data.HysaAdded) added in @data.Year</div>
+        <div class="small muted footnote">Savings @Fmt.Money(data.SavingsBalance) · @Fmt.Delta(data.SavingsAdded) added in @data.Year</div>
     }
 </Loader>
 
