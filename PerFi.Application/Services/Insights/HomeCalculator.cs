@@ -1,3 +1,4 @@
+using PerFi.Application.Services.Retirement;
 using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Insights;
 
@@ -15,6 +16,7 @@ internal static class HomeCalculator
         var form = UpdateFormCalculator.Calculate(data, null, DraftSource.LastEntry);
         var year = SavingsCalculator.Contributions(data, null);
         var spending = SpendingCalculator.Summary(data, null);
+        var retirement = RetirementCalculator.Overview(data);
 
         DateOnly? lastEntry = ledger.Count == 0 ? null : ledger.Dates[ledger.Last];
         DateOnly? due = lastEntry is null || data.Configuration is null ? null : PaySchedule.NextPayDate(data.Configuration, lastEntry.Value);
@@ -25,6 +27,8 @@ internal static class HomeCalculator
             ledger.Count == 0 ? null : ledger.Dates[baseline],
             ledger.Changes(baseline, ledger.Last),
             new HomeInvested(year.Year, year.SoFar.Total, year.FullYear.Total, year.FullYear.YourRate, year.FullYear.TotalRate),
-            new HomeSpending(spending.Month, spending.Total, spending.Difference, SpendingCalculator.Movers(spending, Movers)));
+            new HomeSpending(spending.Month, spending.Total, spending.Difference, SpendingCalculator.Movers(spending, Movers)),
+            new HomeRetirement(retirement.RetirementAge, retirement.Value, retirement.IncomeVsSalary,
+                retirement.StopInvesting?.BudgetAge, retirement.StopInvesting?.SalaryAge));
     }
 }

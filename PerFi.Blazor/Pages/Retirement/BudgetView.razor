@@ -1,0 +1,217 @@
+@inject InsightsApiClient Insights
+@inject EditApiClient Edits
+@inject IToastService Toasts
+@inject IJSRuntime JS
+
+<Loader @ref="_loader" T="RetirementBudget" Load="LoadAsync" Context="data">
+    @if (data.Income is { } income)
+    {
+        <Card Title="@($"Income at {data.RetirementAge}")">
+            <Side><span class="small muted">today’s dollars · federal only</span></Side>
+            <ChildContent>
+                <div class="stats">
+                    <Stat Label="Before tax" Value="@Fmt.Money(income.BeforeTax)" />
+                    <Stat Label="Federal tax" Value="@Fmt.Money(income.Tax)" />
+                    <Stat Label="After tax" Value="@Fmt.Money(income.AfterTax)" />
+                    <Stat Label="Budget" Value="@Fmt.Money(data.Retired)" />
+                    <Stat Label="@(income.Surplus >= 0 ? "Surplus" : "Short")" Value="@Fmt.Money(Math.Abs(income.Surplus))"
+                          Tone="@(income.Surplus >= 0 ? "up" : "down")"
+                          Sub="@(income.ShareUsed is { } used ? $"{Math.Round(used)}% used" : null)" />
+                </div>
+                @if (income.UntaxedAccounts.Count > 0)
+                {
+                    <div class="small warn">No tax type: <a href="settings/accounts">@string.Join(", ", income.UntaxedAccounts)</a></div>
+                }
+            </ChildContent>
+        </Card>
+    }
+
+    <Card Title="Retirement budget">
+        <Side><span class="small muted">@data.MonthsOfData months of spending</span></Side>
+        <ChildContent>
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr><th>Category</th><th class="num">Today</th><th class="num">Retired</th><th class="num">Ages</th><th></th></tr>
+                    @foreach (var group in data.Groups)
+                    {
+                        <tr class="group"><td>@group.Name</td><td class="num">@Fmt.Money(group.Today)</td><td class="num">@Fmt.Money(group.Retired)</td><td></td><td></td></tr>
+                        @foreach (var line in group.Lines)
+                        {
+                            <tr @key="line.CategoryId">
+                                <td class="indent">@line.Name</td>
+                                <td class="num">@Fmt.Money(line.Today)</td>
+                                <td class="num">@Fmt.Money(line.Retired)</td>
+                                <td class="num">@Ages(line.StartAge, line.EndAge)</td>
+                                <td class="num">
+                                    <button type="button" class="small-button" @onclick="() => Start(line)">Edit</button>
+                                    @if (line.IsCustom)
+                                    {
+                                        <button type="button" class="small-button" @onclick="() => ResetAsync(line)">Reset</button>
+                                    }
+                                </td>
+                            </tr>
+                            @if (_draft?.CategoryId == line.CategoryId)
+                            {
+                                <tr><td colspan="5">@Editor()</td></tr>
+                            }
+                        }
+                    }
+                </table>
+            </div>
+        </ChildContent>
+    </Card>
+
+    <Card Title="Extra costs">
+        <div class="table-wrap">
+            <table class="pf-table">
+                @foreach (var extra in data.Extras)
+                {
+                    <tr @key="extra.Id">
+                        <td>@extra.Name</td>
+                        <td class="num">@Fmt.Money(extra.YearlyAmount)</td>
+                        <td class="num">@Ages(extra.StartAge, extra.EndAge)</td>
+                        <td class="num">
+                            <button type="button" class="small-button" @onclick="() => Start(extra)">Edit</button>
+                            <button type="button" class="small-button" @onclick="() => DeleteAsync(extra)">Delete</button>
+                        </td>
+                    </tr>
+                    @if (_draft is { CategoryId: null } && _draft.ExtraId == extra.Id)
+                    {
+                        <tr><td colspan="4">@Editor()</td></tr>
+                    }
+                }
+            </table>
+        </div>
+        @if (_draft is { CategoryId: null, ExtraId: null })
+        {
+            @Editor()
+        }
+        else
+        {
+            <button type="button" @onclick="() => _draft = new Draft()">Add cost</button>
+        }
+    </Card>
+</Loader>
+
+@code {
+    private sealed class Draft
+    {
+        public int? CategoryId { get; init; }
+        public int? ExtraId { get; init; }
+        public string Name { get; set; } = string.Empty;
+        public string Amount { get; set; } = string.Empty;
+        public string Start { get; set; } = string.Empty;
+        public string End { get; set; } = string.Empty;
+    }
+
+    private Loader<RetirementBudget> _loader = default!;
+    private Draft? _draft;
+    private bool _saving;
+
+    private Task<RetirementBudget> LoadAsync() => Insights.GetAsync<RetirementBudget>("api/retirement/budget");
+
+    private static string Ages(int? start, int? end) => (start, end) switch
+    {
+        (null, null) => string.Empty,
+        ({ } from, null) => $"{from}+",
+        (null, { } to) => $"until {to}",
+        ({ } from, { } to) => $"{from}–{to}"
+    };
+
+    private void Start(BudgetLine line)
+        => _draft = new Draft
+        {
+            CategoryId = line.CategoryId,
+            Name = line.Name,
+            Amount = Fmt.Number(Math.Round(line.Retired, 2)),
+            Start = line.StartAge?.ToString() ?? string.Empty,
+            End = line.EndAge?.ToString() ?? string.Empty
+        };
+
+    private void Start(ExtraExpense extra)
+        => _draft = new Draft
+        {
+            ExtraId = extra.Id,
+            Name = extra.Name,
+            Amount = Fmt.Number(extra.YearlyAmount),
+            Start = extra.StartAge?.ToString() ?? string.Empty,
+            End = extra.EndAge?.ToString() ?? string.Empty
+        };
+
+    private RenderFragment Editor() => __builder =>
+    {
+        var draft = _draft!;
+        <div class="pf-inputs">
+            @if (draft.CategoryId is null)
+            {
+                <label class="input"><span class="label">Name</span><input @bind="draft.Name" /></label>
+            }
+            <label class="input"><span class="label">Per year</span><input inputmode="decimal" @bind="draft.Amount" /></label>
+            <label class="input"><span class="label">From age</span><input inputmode="numeric" @bind="draft.Start" /></label>
+            <label class="input"><span class="label">Until age</span><input inputmode="numeric" @bind="draft.End" /></label>
+            <div class="pf-row">
+                <button type="button" @onclick="() => _draft = null">Cancel</button>
+                <button type="button" class="primary" @onclick="SaveAsync" disabled="@_saving">Save</button>
+            </div>
+        </div>
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_draft is null || !Fmt.TryReadAmount(_draft.Amount, out var amount)
+            || !TryReadAge(_draft.Start, out var start) || !TryReadAge(_draft.End, out var end))
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        _saving = true;
+        var result = _draft switch
+        {
+            { CategoryId: { } categoryId } => await Edits.PutAsync(
+                $"api/retirement/budget/categories/{categoryId}", new SaveBudgetRequest(amount, start, end)),
+            { ExtraId: { } extraId } => await Edits.PutAsync(
+                $"api/retirement/budget/extras/{extraId}", new SaveExtraExpenseRequest(_draft.Name, amount, start, end)),
+            _ => await Edits.PostAsync("api/retirement/budget/extras", new SaveExtraExpenseRequest(_draft.Name, amount, start, end))
+        };
+        _saving = false;
+
+        await FinishAsync(result, () => _draft = null);
+    }
+
+    private async Task ResetAsync(BudgetLine line)
+        => await FinishAsync(await Edits.DeleteAsync($"api/retirement/budget/categories/{line.CategoryId}"), () => { });
+
+    private async Task DeleteAsync(ExtraExpense extra)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {extra.Name}?"))
+            return;
+
+        await FinishAsync(await Edits.DeleteAsync($"api/retirement/budget/extras/{extra.Id}"), () => { });
+    }
+
+    private async Task FinishAsync(ApiResult result, Action onSuccess)
+    {
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        onSuccess();
+        await _loader.ReloadAsync();
+    }
+
+    private static bool TryReadAge(string text, out int? age)
+    {
+        age = null;
+        if (string.IsNullOrWhiteSpace(text))
+            return true;
+
+        if (!int.TryParse(text, out var value))
+            return false;
+
+        age = value;
+        return true;
+    }
+}

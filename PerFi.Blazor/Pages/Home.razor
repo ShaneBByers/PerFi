@@ -69,7 +69,20 @@
             }
         </Card>
 
-        <Card Title="Retirement" Link="retirement" Planned="true" />
+        <Card Title="Retirement" Link="retirement">
+            @if (data.Retirement.Value == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="big">@Fmt.Short(data.Retirement.Value)</div>
+                <div class="muted">at @data.Retirement.Age · today’s dollars</div>
+                <Line Label="Income vs salary" Value="@(data.Retirement.IncomeVsSalary is { } share ? $"{Math.Round(share)}%" : Fmt.None)" />
+                <Line Label="Stop investing · budget" Value="@(data.Retirement.BudgetStopAge is { } budget ? $"Age {budget}" : Fmt.None)" />
+                <Line Label="Stop investing · salary" Value="@(data.Retirement.SalaryStopAge is { } salary ? $"Age {salary}" : Fmt.None)" />
+            }
+        </Card>
     </div>
 </Loader>
 

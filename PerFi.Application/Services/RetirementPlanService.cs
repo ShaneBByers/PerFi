@@ -1,4 +1,5 @@
 using PerFi.Application.Interfaces;
+using PerFi.Application.Services.Retirement;
 using PerFi.Domain.Entities;
 using PerFi.Domain.Interfaces;
 using PerFi.Domain.Results;
@@ -8,9 +9,19 @@ namespace PerFi.Application.Services;
 internal class RetirementPlanService(IRetirementPlanRepository repository) : IRetirementPlanService
 {
     public async Task<RetirementSettings> GetSettingsAsync(CancellationToken cancellationToken = default)
-        => new(
-            await repository.GetAssumptionsAsync(cancellationToken) ?? RetirementAssumptions.Default,
-            await repository.GetAllocationAsync(cancellationToken));
+    {
+        var assumptions = await repository.GetAssumptionsAsync(cancellationToken) ?? RetirementAssumptions.Default;
+        var steps = await repository.GetAllocationAsync(cancellationToken);
+
+        return new RetirementSettings(assumptions, steps, [.. Enumerable.Range(0, 14).Select(i =>
+        {
+            var age = 30 + i * 5;
+            return new AllocationPoint(
+                age,
+                RetirementEngine.StockShare(steps, age) * 100,
+                RetirementEngine.ReturnAt(steps, assumptions.StockReturnPercentage, assumptions.BondReturnPercentage, age));
+        })]);
+    }
 
     public async Task<Result> SaveAssumptionsAsync(RetirementAssumptions assumptions, CancellationToken cancellationToken = default)
     {

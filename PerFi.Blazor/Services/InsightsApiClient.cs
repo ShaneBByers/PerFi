@@ -10,6 +10,14 @@ public sealed class InsightsApiClient(HttpClient httpClient)
         => await httpClient.GetFromJsonAsync<T>(path, cancellationToken)
             ?? throw new HttpRequestException($"Empty response from '{path}'.");
 
+    public async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.PostAsJsonAsync(path, body, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
+            ?? throw new HttpRequestException($"Empty response from '{path}'.");
+    }
+
     public async Task<PlanPreview?> PreviewPlanAsync(object request, CancellationToken cancellationToken = default)
     {
         var response = await httpClient.PostAsJsonAsync("api/savings/plan/preview", request, cancellationToken);

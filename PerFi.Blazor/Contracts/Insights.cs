@@ -33,7 +33,10 @@ public sealed record ContributionEntry(
 
 // Home
 public sealed record HomeOverview(
-    HomeUpdate Update, decimal NetWorth, DateOnly? BaselineDate, ChangeBreakdown Change, HomeInvested Invested, HomeSpending Spending);
+    HomeUpdate Update, decimal NetWorth, DateOnly? BaselineDate, ChangeBreakdown Change, HomeInvested Invested, HomeSpending Spending,
+    HomeRetirement Retirement);
+
+public sealed record HomeRetirement(int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge);
 
 public sealed record HomeUpdate(DateOnly? LastEntry, DateOnly? Due, decimal ToCopy);
 
@@ -168,12 +171,42 @@ public sealed record LoanSummary(
 
 // Retirement
 public sealed record RetirementOverview(
-    bool HasConfiguration, int RetirementAge, decimal Value, decimal FourPercent, decimal Salary, decimal? IncomeVsSalary,
-    IReadOnlyList<AgePoint> History, IReadOnlyList<AgePoint> Projection, IReadOnlyList<RetirementYear> Years);
+    bool HasConfiguration, int RetirementAge, decimal Value, decimal WithdrawalRate, decimal Income, decimal Salary,
+    decimal? IncomeVsSalary, IReadOnlyList<AgePoint> History, IReadOnlyList<AgePoint> Projection,
+    IReadOnlyList<RetirementYear> Years, int YearsShort, StopInvesting? StopInvesting, RetirementInputs Inputs,
+    IReadOnlyList<string> UntaxedAccounts);
 
 public sealed record AgePoint(decimal Age, DateOnly Date, decimal Value);
 
-public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Balance);
+public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax, decimal Balance);
+
+public sealed record RetirementInputs(
+    int RetireAge, int CurrentAge, decimal? MonthlyAmount, int StopAge, decimal? Spending, decimal StockReturn, decimal BondReturn);
+
+public sealed record StopInvesting(decimal? BudgetNeed, int? BudgetAge, decimal? SalaryNeed, int? SalaryAge, IReadOnlyList<StopPoint> Points);
+
+public sealed record StopPoint(int Age, decimal Value);
+
+// Null fields keep the plan, budget or saved assumption.
+public sealed record WhatIfRequest(
+    int? RetireAge, decimal? MonthlyAmount, int? StopAge, decimal? Spending, decimal? StockReturn, decimal? BondReturn);
+
+public sealed record RetirementBudget(
+    int RetirementAge, int MonthsOfData, decimal Today, decimal Retired, RetirementIncome? Income,
+    IReadOnlyList<BudgetGroup> Groups, IReadOnlyList<ExtraExpense> Extras);
+
+public sealed record BudgetGroup(string Name, decimal Today, decimal Retired, IReadOnlyList<BudgetLine> Lines);
+
+public sealed record BudgetLine(int CategoryId, string Name, decimal Today, decimal Retired, bool IsCustom, int? StartAge, int? EndAge);
+
+public sealed record ExtraExpense(int Id, string Name, decimal YearlyAmount, int? StartAge, int? EndAge);
+
+public sealed record SaveBudgetRequest(decimal YearlyAmount, int? StartAge, int? EndAge);
+
+public sealed record SaveExtraExpenseRequest(string Name, decimal YearlyAmount, int? StartAge, int? EndAge);
+
+public sealed record RetirementIncome(
+    decimal BeforeTax, decimal Tax, decimal AfterTax, decimal Surplus, decimal? ShareUsed, IReadOnlyList<string> UntaxedAccounts);
 
 public sealed record RetirementAssumptions(
     decimal SocialSecurityAnnualAmount, int SocialSecurityStartAge, int PlanToAge, decimal WithdrawalRatePercentage,
@@ -181,4 +214,7 @@ public sealed record RetirementAssumptions(
 
 public sealed record AllocationStep(int Age, decimal StockPercentage);
 
-public sealed record RetirementSettings(RetirementAssumptions Assumptions, IReadOnlyList<AllocationStep> Allocation);
+public sealed record AllocationPoint(int Age, decimal StockPercentage, decimal ReturnPercentage);
+
+public sealed record RetirementSettings(
+    RetirementAssumptions Assumptions, IReadOnlyList<AllocationStep> Allocation, IReadOnlyList<AllocationPoint> Mix);

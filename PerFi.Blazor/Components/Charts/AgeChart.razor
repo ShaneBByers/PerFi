@@ -10,6 +10,10 @@
     [Parameter]
     public IReadOnlyList<AgeMarker> Markers { get; set; } = [];
 
+    // Horizontal lines for amounts to reach.
+    [Parameter]
+    public IReadOnlyList<ValueMarker> Goals { get; set; } = [];
+
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
@@ -28,7 +32,7 @@
         // The axis reaches every marker, such as a retirement date just after the last projected quarter.
         var maxAge = (double)points.Select(p => p.Age).Concat(Markers.Select(m => m.Age)).Max();
         maxAge = Math.Max(maxAge, minAge + 1);
-        var top = Math.Max(1, (double)points.Max(p => p.Value)) * 1.05;
+        var top = Math.Max(1, (double)points.Select(p => p.Value).Concat(Goals.Select(g => g.Value)).Max()) * 1.05;
         var frame = new ChartFrame(0, top, width, Height);
         double X(double age) => ChartFrame.Left + (age - minAge) / (maxAge - minAge) * frame.PlotWidth;
 
@@ -41,6 +45,12 @@
             previous = x;
             var flip = x > width - 50;
             frame.Body.Append($"<line x1=\"{N(x)}\" x2=\"{N(x)}\" y1=\"{ChartFrame.Top}\" y2=\"{N(Height - ChartFrame.Bottom)}\" stroke=\"var(--muted)\" stroke-dasharray=\"3 4\"/><text x=\"{N(x + (flip ? -4 : 4))}\" y=\"{N(ChartFrame.Top + 10 + (raised ? 16 : 0))}\" text-anchor=\"{(flip ? "end" : "start")}\">{Encode(marker.Text)}</text>");
+        }
+
+        foreach (var goal in Goals)
+        {
+            var y = frame.Y((double)goal.Value);
+            frame.Body.Append($"<line x1=\"{N(ChartFrame.Left)}\" x2=\"{N(width)}\" y1=\"{N(y)}\" y2=\"{N(y)}\" stroke=\"{Encode(goal.Color)}\" stroke-dasharray=\"6 4\"/><text x=\"{N(width - 4)}\" y=\"{N(y - 4)}\" text-anchor=\"end\">{Encode(goal.Text)}</text>");
         }
 
         foreach (var series in Series)

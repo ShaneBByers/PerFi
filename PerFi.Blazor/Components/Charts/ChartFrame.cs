@@ -17,6 +17,8 @@ public sealed record AgeSeries(string Name, string Color, IReadOnlyList<(decimal
 
 public sealed record AgeMarker(decimal Age, string Text);
 
+public sealed record ValueMarker(decimal Value, string Text, string Color);
+
 internal sealed record TipRow(string Name, string Value, string? Color = null);
 
 // Scales, grid lines and hover targets shared by every chart. All text is encoded before it reaches markup.

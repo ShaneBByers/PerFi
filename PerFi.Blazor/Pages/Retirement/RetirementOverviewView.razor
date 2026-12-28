@@ -1,0 +1,209 @@
+@inject InsightsApiClient Insights
+@inject IToastService Toasts
+
+@if (!Data.HasConfiguration)
+{
+    <Card Title="Profile needed">
+        <a href="settings/profile">Settings</a>
+    </Card>
+}
+else
+{
+    <section class="pf-card">
+        <div class="stats">
+            <Stat Label="@($"Invested at {Data.RetirementAge}")" Value="@Fmt.Short(Data.Value)" />
+            <Stat Label="@($"{Fmt.Number(Data.WithdrawalRate)}% per year")" Value="@Fmt.Money(Data.Income)" Sub="before tax" />
+            <Stat Label="@($"Salary at {Data.RetirementAge}")" Value="@Fmt.Money(Data.Salary)" />
+            <Stat Label="Income vs salary" Value="@(Data.IncomeVsSalary is { } share ? $"{Math.Round(share)}%" : Fmt.None)"
+                  Tone="@(Data.IncomeVsSalary >= 100 ? "up" : "warn")" />
+            @if (Data.YearsShort > 0)
+            {
+                <Stat Label="Years short" Value="@Data.YearsShort.ToString()" Tone="down" />
+            }
+        </div>
+        @if (Data.UntaxedAccounts.Count > 0)
+        {
+            <div class="small warn">No tax type: <a href="settings/accounts">@string.Join(", ", Data.UntaxedAccounts)</a></div>
+        }
+    </section>
+
+    <Card Title="Investments by age">
+        <Side><span class="small muted">today’s dollars</span></Side>
+        <ChildContent>
+            <AgeChart Label="Investments by age" Series="Lines" Markers="@([new(Data.RetirementAge, "Retire")])" />
+        </ChildContent>
+    </Card>
+
+    <Card Title="What if">
+        <div class="pf-inputs">
+            <label class="input"><span class="label">Retire at</span><input inputmode="numeric" @bind="_retire" @bind:after="ApplyAsync" /></label>
+            <label class="input">
+                <span class="label">Contributions</span>
+                <select @bind="_custom" @bind:after="ApplyAsync">
+                    <option value="@false">My plan</option>
+                    <option value="@true">Custom</option>
+                </select>
+            </label>
+            @if (_custom)
+            {
+                <label class="input"><span class="label">Per month</span><input inputmode="decimal" @bind="_monthly" @bind:after="ApplyAsync" /></label>
+            }
+            <label class="input"><span class="label">Stop investing at</span><input inputmode="numeric" @bind="_stop" @bind:after="ApplyAsync" /></label>
+            <label class="input"><span class="label">Spending per year</span><input inputmode="decimal" placeholder="Budget" @bind="_spending" @bind:after="ApplyAsync" /></label>
+            <label class="input"><span class="label">Stocks return %</span><input inputmode="decimal" @bind="_stocks" @bind:after="ApplyAsync" /></label>
+            <label class="input"><span class="label">Bonds return %</span><input inputmode="decimal" @bind="_bonds" @bind:after="ApplyAsync" /></label>
+            @if (_applied)
+            {
+                <button type="button" @onclick="ResetAsync">Reset</button>
+            }
+        </div>
+    </Card>
+
+    @if (Data.StopInvesting is { } stop)
+    {
+        <Card Title="Stop investing">
+            <div class="stats">
+                <Stat Label="Budget covered" Value="@StopAge(stop.BudgetAge)" Tone="@(stop.BudgetAge is null ? "warn" : "up")"
+                      Sub="@Needs(stop.BudgetNeed)" />
+                <Stat Label="Salary matched" Value="@StopAge(stop.SalaryAge)" Tone="@(stop.SalaryAge is null ? "warn" : "up")"
+                      Sub="@Needs(stop.SalaryNeed)" />
+            </div>
+            <AgeChart Label="Value at retirement by stop age" Series="StopLines(stop)" Goals="StopGoals(stop)" Height="240" />
+        </Card>
+    }
+
+    <section class="pf-card">
+        <details>
+            <summary><b>Year by year</b></summary>
+            <div class="table-wrap scroll-y">
+                <table class="pf-table">
+                    <tr><th>Age</th><th class="num">Added</th><th class="num">Growth</th><th class="num">Withdrawn</th><th class="num">Tax</th><th class="num">Balance</th></tr>
+                    @foreach (var year in Data.Years)
+                    {
+                        <tr>
+                            <td>@year.Age</td>
+                            <td class="num">@Fmt.Money(year.Added)</td>
+                            <td class="num">@Fmt.Money(year.Growth)</td>
+                            <td class="num">@(year.Withdrawn > 0 ? Fmt.Money(year.Withdrawn) : Fmt.None)</td>
+                            <td class="num">@(year.Tax > 0 ? Fmt.Money(year.Tax) : Fmt.None)</td>
+                            <td class="num">@Fmt.Money(year.Balance)</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </details>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RetirementOverview Initial { get; set; } = default!;
+
+    private RetirementOverview? _whatIf;
+    private RetirementOverview Data => _whatIf ?? Initial;
+
+    private bool _applied;
+    private bool _custom;
+    private string _retire = string.Empty;
+    private string _monthly = string.Empty;
+    private string _stop = string.Empty;
+    private string _spending = string.Empty;
+    private string _stocks = string.Empty;
+    private string _bonds = string.Empty;
+    private int _version;
+
+    protected override void OnInitialized() => Show(Initial.Inputs);
+
+    private void Show(RetirementInputs inputs)
+    {
+        _retire = inputs.RetireAge.ToString();
+        _stop = inputs.StopAge.ToString();
+        _spending = string.Empty;
+        _stocks = Fmt.Number(inputs.StockReturn);
+        _bonds = Fmt.Number(inputs.BondReturn);
+        _custom = false;
+        _monthly = string.Empty;
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (!TryReadAge(_retire, out var retire) || !TryReadAge(_stop, out var stop)
+            || !TryReadOptional(_monthly, out var monthly) || !TryReadOptional(_spending, out var spending)
+            || !TryReadOptional(_stocks, out var stocks) || !TryReadOptional(_bonds, out var bonds))
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        // A stop age left at the old retirement age follows the new one.
+        if (stop == Data.Inputs.RetireAge && retire != Data.Inputs.RetireAge && Data.Inputs.StopAge == Data.Inputs.RetireAge)
+            stop = retire;
+
+        var request = new WhatIfRequest(
+            retire, _custom ? monthly : null, stop, spending,
+            stocks == Initial.Inputs.StockReturn ? null : stocks,
+            bonds == Initial.Inputs.BondReturn ? null : bonds);
+
+        var version = ++_version;
+        try
+        {
+            var result = await Insights.PostAsync<RetirementOverview>("api/retirement/whatif", request);
+            if (version != _version)
+                return;
+
+            _whatIf = result;
+            _applied = true;
+            _stop = result.Inputs.StopAge.ToString();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t calculate. Check the numbers.");
+        }
+    }
+
+    private void ResetAsync()
+    {
+        _version++;
+        _whatIf = null;
+        _applied = false;
+        Show(Initial.Inputs);
+    }
+
+    private static bool TryReadAge(string text, out int age) => int.TryParse(text, out age);
+
+    private static bool TryReadOptional(string text, out decimal? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text))
+            return true;
+
+        if (!Fmt.TryReadAmount(text, out var amount))
+            return false;
+
+        value = amount;
+        return true;
+    }
+
+    private static string StopAge(int? age) => age is null ? "Not yet" : $"Age {age}";
+
+    private string Needs(decimal? need) => need is null ? Fmt.None : $"needs {Fmt.Short(need.Value)} at {Data.RetirementAge}";
+
+    private IReadOnlyList<AgeSeries> Lines =>
+    [
+        new("Actual", "#fff", [.. Data.History.Select(p => (p.Age, p.Value))]),
+        new("Projected", "var(--retirement)", [.. Data.Projection.Select(p => (p.Age, p.Value))], Dashed: true)
+    ];
+
+    private IReadOnlyList<AgeSeries> StopLines(StopInvesting stop) =>
+        [new($"Value at {Data.RetirementAge} by stop age", "var(--retirement)", [.. stop.Points.Select(p => ((decimal)p.Age, p.Value))])];
+
+    private static IReadOnlyList<ValueMarker> StopGoals(StopInvesting stop)
+    {
+        var goals = new List<ValueMarker>();
+        if (stop.BudgetNeed is { } budget)
+            goals.Add(new ValueMarker(budget, "Budget", "var(--up)"));
+        if (stop.SalaryNeed is { } salary)
+            goals.Add(new ValueMarker(salary, "Salary", "var(--warn)"));
+        return goals;
+    }
+}

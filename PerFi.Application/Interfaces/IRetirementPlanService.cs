@@ -3,7 +3,13 @@ using PerFi.Domain.Results;
 
 namespace PerFi.Application.Interfaces;
 
-public sealed record RetirementSettings(RetirementAssumptions Assumptions, IReadOnlyList<AllocationStep> Allocation);
+// The stock and bond split in effect at an age, with its expected return after inflation.
+public sealed record AllocationPoint(int Age, decimal StockPercentage, decimal ReturnPercentage);
+
+public sealed record RetirementSettings(
+    RetirementAssumptions Assumptions,
+    IReadOnlyList<AllocationStep> Allocation,
+    IReadOnlyList<AllocationPoint> Mix);
 
 public interface IRetirementPlanService
 {

@@ -6,7 +6,10 @@ public sealed record HomeOverview(
     DateOnly? BaselineDate,
     ChangeBreakdown Change,
     HomeInvested Invested,
-    HomeSpending Spending);
+    HomeSpending Spending,
+    HomeRetirement Retirement);
+
+public sealed record HomeRetirement(int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge);
 
 public sealed record HomeUpdate(DateOnly? LastEntry, DateOnly? Due, decimal ToCopy);
 
