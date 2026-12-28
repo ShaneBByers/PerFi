@@ -40,6 +40,7 @@
         UpcomingType.Plan => $"{item.AccountName}{(item.Contributor is { } c && c != ContributionContributorType.Self ? $" {Labels.Contributor(c).ToLowerInvariant()}" : "")} → {PlanText.Amount(item.Plan)}",
         UpcomingType.Level => $"{Labels.Measure(item.Series ?? GoalMeasure.NetWorth)} {Fmt.Money(item.Level)}",
         UpcomingType.Debt => $"{item.AccountName} paid off",
+        UpcomingType.Goal => $"{item.AccountName} {Fmt.Money(item.Level)}",
         _ => item.AgeEvent switch
         {
             AgeEvent.RuleOf55 => "Rule of 55 year",

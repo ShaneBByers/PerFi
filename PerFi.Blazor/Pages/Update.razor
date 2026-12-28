@@ -218,6 +218,8 @@ else
     private bool _entrySaved;
     // Set once anything has been sent: a lost or late reply may hide something the server did save.
     private bool _attempted;
+    private HashSet<int> _knownContributions = [];
+    private HashSet<int> _knownPaychecks = [];
     private int _version;
 
     private IEnumerable<UpdateAccount> Accounts => _form?.Institutions.SelectMany(i => i.Accounts) ?? [];
@@ -282,6 +284,13 @@ else
     private string FormPath(string? date)
         => $"api/update/form?source={_source}" + (string.IsNullOrEmpty(date) ? string.Empty : $"&date={date}");
 
+    // What existed before anything was sent, so a retry can tell what this page saved, whatever its date.
+    private async Task RememberExistingAsync()
+    {
+        _knownContributions = [.. (await Contributions.GetAllAsync()).Select(c => c.Id)];
+        _knownPaychecks = [.. (await Insights.GetAsync<List<RecordedPaycheck>>("api/paychecks")).Select(p => p.Id)];
+    }
+
     // Before sending again, picks up whatever an earlier attempt saved without the reply arriving.
     private async Task ReconcileAsync()
     {
@@ -290,14 +299,14 @@ else
         if (!_entrySaved && latest.ExistingEntryId is { } entryId)
             _form = _form! with { ExistingEntryId = entryId };
 
-        var unclaimed = latest.Recorded.Where(r => _form!.Recorded.All(known => known.Id != r.Id)).ToList();
+        var unclaimed = (await Contributions.GetAllAsync()).Where(c => !_knownContributions.Contains(c.Id)).ToList();
 
         foreach (var row in _rows.Where(r => r.On).OrderByDescending(r => r.Saved))
         {
             if (!Fmt.TryReadAmount(row.Amount, out var amount))
                 continue;
 
-            var match = unclaimed.FirstOrDefault(r => r.AccountId == row.AccountId && r.Contributor == row.Contributor && r.Date == row.Date && r.Amount == amount);
+            var match = unclaimed.FirstOrDefault(c => c.Account.Id == row.AccountId && c.Contributor == row.Contributor && c.Date == row.Date && c.Amount == amount);
             if (match is null)
                 continue;
 
@@ -306,13 +315,11 @@ else
         }
 
         // A paycheck saves with its contributions, so finding it means they were saved too.
+        var paychecks = await Insights.GetAsync<List<RecordedPaycheck>>("api/paychecks");
         foreach (var pay in _pays.Where(p => !p.Saved))
         {
-            if (latest.RecordedPaychecks.Any(r => r.PayDate == pay.Date && r.Type == pay.Type
-                && _form!.RecordedPaychecks.All(known => known.Id != r.Id)))
-            {
+            if (paychecks.Any(p => !_knownPaychecks.Contains(p.Id) && p.PayDate == pay.Date && p.Type == pay.Type))
                 pay.Saved = true;
-            }
         }
     }
 
@@ -514,6 +521,8 @@ else
         {
             if (_attempted)
                 await ReconcileAsync();
+            else
+                await RememberExistingAsync();
 
             _attempted = true;
 
