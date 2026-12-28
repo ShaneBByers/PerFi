@@ -31,5 +31,8 @@
     <Content Include="../PerFi.Console/ExampleData/example_backup.json" Link="TestData/example_backup.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="../PerFi.Console/ExampleData/ui_example_backup.json" Link="TestData/ui_example_backup.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 </Project>

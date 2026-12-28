@@ -56,6 +56,20 @@ public sealed class ImportExampleBackupTests
     }
 
     [Fact]
+    public async Task ImportAsync_WithUiExampleFixture_CreatesExpectedData()
+    {
+        await using var host = await BackupOperationsTestHost.CreateAsync();
+
+        await host.ImportOperation.ExecuteAsync(
+            Path.Combine(AppContext.BaseDirectory, "TestData", "ui_example_backup.json"), BackupOperationsTestHost.Username, dryRun: false);
+
+        Assert.Equal(14, await host.DbContext.Accounts.CountAsync());
+        Assert.Equal(71, await host.DbContext.FinanceSnapshots.CountAsync());
+        Assert.Equal(560, await host.DbContext.Contributions.CountAsync());
+        Assert.Equal(180, await host.DbContext.Transactions.CountAsync());
+    }
+
+    [Fact]
     public async Task ImportAsync_WithDryRun_WritesNoData()
     {
         await using var host = await BackupOperationsTestHost.CreateAsync();
