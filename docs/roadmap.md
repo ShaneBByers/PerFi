@@ -1,5 +1,7 @@
 # PerFi roadmap
 
+> **History.** Much of this is now built. What is left is in [roadmap-v2.md](./roadmap-v2.md).
+
 The UI is redesigned once (Phase 1). Later features then fill slots that already exist. **Phase 1 is built.**
 
 Each section below is written so an implementation plan can be made from it on its own. It is a specification, not a plan.
