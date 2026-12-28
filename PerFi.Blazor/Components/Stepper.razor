@@ -1,0 +1,29 @@
+@* One compact control, however many options there are. Options are newest first. *@
+<span class="stepper">
+    <button type="button" aria-label="Previous" disabled="@(Index < 0 || Index >= Options.Count - 1)" @onclick="() => Step(1)">‹</button>
+    <select aria-label="@Label" value="@Value" @onchange="args => ValueChanged.InvokeAsync(args.Value?.ToString() ?? Value)">
+        @foreach (var (value, text) in Options)
+        {
+            <option value="@value">@text</option>
+        }
+    </select>
+    <button type="button" aria-label="Next" disabled="@(Index <= 0)" @onclick="() => Step(-1)">›</button>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Value, string Text)> Options { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    private int Index => Options.Select(option => option.Value).ToList().IndexOf(Value);
+
+    private Task Step(int by) => ValueChanged.InvokeAsync(Options[Index + by].Value);
+}

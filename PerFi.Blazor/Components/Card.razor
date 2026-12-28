@@ -1,0 +1,45 @@
+<section class="pf-card @(Planned ? "planned" : null) @Class">
+    <div class="pf-card-head">
+        <h2>@Title</h2>
+        <span class="pf-card-side">
+            @Side
+            @if (Planned)
+            {
+                <span class="pf-badge plan">Planned</span>
+            }
+            @if (Link is not null)
+            {
+                <a class="pf-open" href="@Link">Open</a>
+            }
+        </span>
+    </div>
+    @if (Planned && ChildContent is null)
+    {
+        <div class="pf-empty">—</div>
+    }
+    else
+    {
+        @ChildContent
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Link { get; set; }
+
+    // A later feature: the slot ships empty.
+    [Parameter]
+    public bool Planned { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public RenderFragment? Side { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

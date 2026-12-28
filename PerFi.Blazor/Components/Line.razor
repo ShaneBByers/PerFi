@@ -1,0 +1,27 @@
+<div class="pf-row line">
+    <span>
+        @if (Dot is not null)
+        {
+            <span class="dot" style="background:@Dot"></span>
+        }
+        @Label
+    </span>
+    <span class="num @Tone">@Value @ChildContent</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public string? Tone { get; set; }
+
+    [Parameter]
+    public string? Dot { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

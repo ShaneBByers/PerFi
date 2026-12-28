@@ -1,0 +1,27 @@
+@using System.Globalization
+
+@if (Values.Count > 1)
+{
+    <svg class="spark" viewBox="0 0 100 28" aria-hidden="true">
+        <polyline points="@Points" fill="none" stroke="var(--muted)" stroke-width="1.8" />
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<decimal> Values { get; set; } = [];
+
+    private string Points
+    {
+        get
+        {
+            var min = Values.Min();
+            var span = Values.Max() - min;
+            if (span == 0)
+                span = 1;
+
+            return string.Join(' ', Values.Select((value, i) => string.Create(CultureInfo.InvariantCulture,
+                $"{i * 100m / (Values.Count - 1):0.##},{26 - (value - min) / span * 24:0.##}")));
+        }
+    }
+}

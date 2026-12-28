@@ -1,0 +1,64 @@
+@* Plain lines over shared x labels. *@
+<ChartContainer Draw="Draw" Legend="Keys" />
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Labels { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<string>? Titles { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartLine> Series { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool FromZero { get; set; }
+
+    [Parameter]
+    public double Height { get; set; } = 220;
+
+    private IReadOnlyList<ChartKey> Keys => [.. Series.Select(s => new ChartKey(s.Name, s.Color))];
+
+    private string Draw(double width)
+    {
+        var all = Series.SelectMany(s => s.Values).Where(v => v is not null).Select(v => (double)v!.Value).ToList();
+        if (all.Count == 0)
+            return string.Empty;
+
+        double low = all.Min(), high = all.Max();
+        var room = (high - low) * .1;
+        if (room == 0)
+            room = Math.Abs(high) * .05 is var share && share > 0 ? share : 1;
+
+        var frame = new ChartFrame(FromZero ? Math.Min(0, low) : low - room, high + room, width, Height);
+        var count = Labels.Count;
+
+        foreach (var series in Series)
+        {
+            var points = series.Values
+                .Select((value, i) => value is null ? null : ((double, double)?)(frame.Spread(i, count), frame.Y((double)value.Value)))
+                .Where(point => point is not null)
+                .Select(point => point!.Value);
+            frame.Polyline(points, series.Color, series.Dashed);
+        }
+
+        var every = (int)Math.Ceiling(count / (width / 80));
+        for (var i = 0; i < count; i++)
+        {
+            var x = frame.Spread(i, count);
+            if ((count - 1 - i) % every == 0 && x > ChartFrame.Left + 20)
+                frame.XLabel(Math.Min(x, width - 22), Labels[i]);
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var rows = Series.Where(s => s.Values[i] is not null).Select(s => new TipRow(s.Name, Fmt.Money(s.Values[i]), s.Color));
+            frame.Hit(frame.Spread(i, count), frame.PlotWidth / count, Titles?[i] ?? Labels[i], rows.ToList());
+        }
+
+        return frame.Svg(Label);
+    }
+}

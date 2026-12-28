@@ -11,15 +11,15 @@
 @inject IAccountContributionPlansApiClient AccountContributionPlansApiClient
 @inject IJSRuntime JSRuntime
 @inject IToastService ToastService
+@inject PerFi.Blazor.Auth.IAuthService AuthService
+@inject NavigationManager NavigationManager
 
 <PageTitle>Settings</PageTitle>
 
 <div class="settings-page">
-    <header class="page-hero">
-        <div>
-            <h1>Settings</h1>
-            <p>Manage your profile, net worth structure, and cash flow categories in one place.</p>
-        </div>
+    <header class="pf-head">
+        <h1>Settings</h1>
+        <button type="button" @onclick="SignOutAsync">Sign out</button>
     </header>
 
 
@@ -949,6 +949,12 @@
     protected override async Task OnInitializedAsync() => await LoadAllAsync();
 
     protected override void OnParametersSet() => activeSection = Section ?? "profile";
+
+    private async Task SignOutAsync()
+    {
+        await AuthService.LogoutAsync();
+        NavigationManager.NavigateTo("/login");
+    }
 
     private async Task LoadAllAsync()
     {

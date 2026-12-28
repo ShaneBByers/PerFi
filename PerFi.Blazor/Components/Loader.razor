@@ -1,0 +1,67 @@
+@typeparam T
+@using System.Text.Json
+
+@if (_failed)
+{
+    <section class="pf-card">
+        <div class="pf-row wrap">
+            <span class="down">Couldn’t load</span>
+            <button type="button" @onclick="ReloadAsync">Retry</button>
+        </div>
+    </section>
+}
+else if (_data is null)
+{
+    <LoadingState IsVisible="true" />
+}
+else
+{
+    @ChildContent(_data)
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Func<Task<T>> Load { get; set; } = default!;
+
+    // The data is loaded again whenever this changes.
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public RenderFragment<T> ChildContent { get; set; } = default!;
+
+    private T? _data;
+    private string? _loadedKey;
+    private int _version;
+    private bool _failed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Key != _loadedKey)
+            await ReloadAsync();
+    }
+
+    public async Task ReloadAsync()
+    {
+        _loadedKey = Key;
+        var version = ++_version;
+
+        try
+        {
+            var data = await Load();
+            // A newer request wins over a slower, older one.
+            if (version != _version)
+                return;
+
+            _data = data;
+            _failed = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            if (version == _version)
+                _failed = true;
+        }
+
+        StateHasChanged();
+    }
+}

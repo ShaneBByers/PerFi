@@ -1,0 +1,64 @@
+@using static PerFi.Blazor.Components.Charts.ChartFrame
+
+@* Lines over age, with markers for ages that matter. *@
+<ChartContainer Draw="Draw" Legend="Keys" />
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AgeSeries> Series { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<AgeMarker> Markers { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public double Height { get; set; } = 300;
+
+    private IReadOnlyList<ChartKey> Keys => [.. Series.Select(s => new ChartKey(s.Name, s.Color))];
+
+    private string Draw(double width)
+    {
+        var points = Series.SelectMany(s => s.Points).ToList();
+        if (points.Count == 0)
+            return string.Empty;
+
+        var minAge = (double)points.Min(p => p.Age);
+        var maxAge = Math.Max((double)points.Max(p => p.Age), minAge + 1);
+        var top = Math.Max(1, (double)points.Max(p => p.Value)) * 1.05;
+        var frame = new ChartFrame(0, top, width, Height);
+        double X(double age) => ChartFrame.Left + (age - minAge) / (maxAge - minAge) * frame.PlotWidth;
+
+        var previous = -100.0;
+        var raised = false;
+        foreach (var marker in Markers.Where(m => (double)m.Age >= minAge && (double)m.Age <= maxAge))
+        {
+            var x = X((double)marker.Age);
+            raised = x - previous < 80 && !raised;
+            previous = x;
+            var flip = x > width - 50;
+            frame.Body.Append($"<line x1=\"{N(x)}\" x2=\"{N(x)}\" y1=\"{ChartFrame.Top}\" y2=\"{N(Height - ChartFrame.Bottom)}\" stroke=\"var(--muted)\" stroke-dasharray=\"3 4\"/><text x=\"{N(x + (flip ? -4 : 4))}\" y=\"{N(ChartFrame.Top + 10 + (raised ? 16 : 0))}\" text-anchor=\"{(flip ? "end" : "start")}\">{Encode(marker.Text)}</text>");
+        }
+
+        foreach (var series in Series)
+            frame.Polyline(series.Points.Select(p => (X((double)p.Age), frame.Y((double)p.Value))), series.Color, series.Dashed);
+
+        var every = width < 600 ? 10 : 5;
+        for (var age = (int)Math.Ceiling(minAge / every) * every; age <= maxAge; age += every)
+            frame.XLabel(Math.Min(X(age), width - 14), age.ToString());
+
+        var ages = points.Select(p => (int)Math.Floor(p.Age)).Distinct().Order().ToList();
+        foreach (var age in ages)
+        {
+            var rows = Series
+                .Select(s => (Series: s, Matches: s.Points.Where(p => (int)Math.Floor(p.Age) == age).ToList()))
+                .Where(item => item.Matches.Count > 0)
+                .Select(item => new TipRow(item.Series.Name, Fmt.Money(item.Matches[^1].Value), item.Series.Color))
+                .ToList();
+            frame.Hit(X(Math.Clamp(age, minAge, maxAge)), frame.PlotWidth / ages.Count, $"Age {age}", rows);
+        }
+
+        return frame.Svg(Label);
+    }
+}

@@ -1,0 +1,71 @@
+@using static PerFi.Blazor.Components.Charts.ChartFrame
+
+@* Areas stack up from zero, negative layers hang below, and the white line is the total. *@
+<ChartContainer Draw="Draw" />
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartColumn> Columns { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartKey> Series { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string TotalName { get; set; } = "Net worth";
+
+    [Parameter]
+    public double Height { get; set; } = 280;
+
+    private string Draw(double width)
+    {
+        if (Columns.Count == 0)
+            return string.Empty;
+
+        var max = Math.Max(0, (double)Columns.Max(c => c.Values.Where(v => v > 0).Sum()));
+        var min = Math.Min(0, (double)Columns.Min(c => c.Values.Where(v => v < 0).Sum()));
+        var frame = new ChartFrame(min, max, width, Height);
+        var count = Columns.Count;
+        var up = new double[count];
+        var down = new double[count];
+
+        for (var s = 0; s < Series.Count; s++)
+        {
+            var tops = new (double, double)[count];
+            var bottoms = new (double, double)[count];
+            for (var i = 0; i < count; i++)
+            {
+                var value = (double)Columns[i].Values[s];
+                var side = value < 0 ? down : up;
+                var from = side[i];
+                side[i] = from + value;
+                tops[i] = (frame.Spread(i, count), frame.Y(side[i]));
+                bottoms[i] = (frame.Spread(i, count), frame.Y(from));
+            }
+
+            frame.Body.Append($"<polygon points=\"{Points(tops.Concat(bottoms.Reverse()))}\" fill=\"{Encode(Series[s].Color)}\" opacity=\".7\"/>");
+        }
+
+        var totals = Columns.Select(c => c.Values.Sum()).ToList();
+        frame.Polyline(totals.Select((total, i) => (frame.Spread(i, count), frame.Y((double)total))), "#fff");
+
+        var every = (int)Math.Ceiling(count / (width / 90));
+        for (var i = 0; i < count; i++)
+        {
+            var x = frame.Spread(i, count);
+            if ((count - 1 - i) % every == 0 && x > ChartFrame.Left + 25)
+                frame.XLabel(Math.Min(x, width - 24), Columns[i].Label);
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var rows = new List<TipRow> { new(TotalName, Fmt.Money(totals[i]), "#fff") };
+            rows.AddRange(Series.Select((key, s) => new TipRow(key.Name, Fmt.Money(Columns[i].Values[s]), key.Color)));
+            frame.Hit(frame.Spread(i, count), frame.PlotWidth / count, Columns[i].Title, rows);
+        }
+
+        return frame.Svg(Label);
+    }
+}

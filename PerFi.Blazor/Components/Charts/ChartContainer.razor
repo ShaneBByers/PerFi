@@ -1,0 +1,72 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="pf-chart" @ref="_element">
+    @if (_width > 0)
+    {
+        @((MarkupString)Draw(_width))
+    }
+</div>
+@if (Legend is { Count: > 0 })
+{
+    <div class="legend">
+        @foreach (var key in Legend)
+        {
+            <span><span class="dot" style="background:@key.Color"></span>@key.Name</span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Func<double, string> Draw { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyList<ChartKey>? Legend { get; set; }
+
+    [Parameter]
+    public double MaxWidth { get; set; } = 1040;
+
+    private ElementReference _element;
+    private DotNetObjectReference<ChartContainer>? _reference;
+    private IJSObjectReference? _observer;
+    private double _width;
+
+    // Charts are drawn at the width they get, so text stays the same size on every screen.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _reference = DotNetObjectReference.Create(this);
+        _observer = await JS.InvokeAsync<IJSObjectReference>("perfi.observeWidth", _element, _reference);
+    }
+
+    [JSInvokable]
+    public void SetWidth(double width)
+    {
+        var next = Math.Round(Math.Clamp(width, 260, MaxWidth));
+        if (next == _width)
+            return;
+
+        _width = next;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_observer is not null)
+            {
+                await _observer.InvokeVoidAsync("disconnect");
+                await _observer.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        _reference?.Dispose();
+    }
+}

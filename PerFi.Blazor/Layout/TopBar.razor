@@ -1,0 +1,49 @@
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<AuthorizeView>
+    <Authorized>
+        @if (!IsUnder("login"))
+        {
+            <header class="pf-top">
+                <a class="pf-brand" href="">PerFi</a>
+                <nav class="pf-nav" aria-label="Primary">
+                    @foreach (var (label, href, paths) in Items)
+                    {
+                        <a href="@href" class="@(paths.Any(IsUnder) ? "active" : null)">@label</a>
+                    }
+                </nav>
+                <span class="pf-top-actions">
+                    <a class="pf-update" href="update">Update</a>
+                    <a class="pf-icon-link @(IsUnder("settings") ? "active" : null)" href="settings" aria-label="Settings" title="Settings">⚙</a>
+                </span>
+            </header>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private static readonly IReadOnlyList<(string Label, string Href, string[] Paths)> Items =
+    [
+        ("Home", "", [""]),
+        ("Net Worth", "snapshots/grid", ["networth", "snapshots"]),
+        ("Savings", "cash-flow/contributions", ["savings"]),
+        ("Spending", "cash-flow/overview", ["spending", "cash-flow"]),
+        ("Retirement", "projection/trends", ["retirement", "projection"]),
+        ("Progress", "progress", ["progress"])
+    ];
+
+    protected override void OnInitialized() => NavigationManager.LocationChanged += Changed;
+
+    private bool IsUnder(string path)
+    {
+        var relative = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0].Trim('/');
+        return path.Length == 0
+            ? relative.Length == 0
+            : relative.Equals(path, StringComparison.OrdinalIgnoreCase) || relative.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void Changed(object? sender, LocationChangedEventArgs args) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NavigationManager.LocationChanged -= Changed;
+}

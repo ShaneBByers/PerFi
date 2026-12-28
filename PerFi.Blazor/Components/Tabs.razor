@@ -1,0 +1,25 @@
+<nav class="pf-tabs" aria-label="Sections">
+    @foreach (var item in Items)
+    {
+        <a href="@($"{Base}/{item.Key}")" class="@(item.Key == Current ? "active" : null)" aria-current="@(item.Key == Current ? "page" : null)">
+            @item.Label
+            @if (item.Planned)
+            {
+                <span class="pf-badge plan">Planned</span>
+            }
+        </a>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Base { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TabItem> Items { get; set; } = [];
+
+    public sealed record TabItem(string Key, string Label, bool Planned = false);
+}

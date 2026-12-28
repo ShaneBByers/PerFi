@@ -1,0 +1,36 @@
+@inject ViewState View
+
+@if (Compact)
+{
+    <select class="compact" aria-label="Change over" value="@View.Range" @onchange="Set">
+        @foreach (var (value, text) in Options)
+        {
+            <option value="@value">@(value is "ytd" or "all" ? text : text == "1" ? "1 entry" : $"{text} entries")</option>
+        }
+        @if (IsCustom)
+        {
+            <option value="@View.Range">@View.Range entries</option>
+        }
+    </select>
+}
+else
+{
+    <span class="pf-row wrap">
+        <span class="label">Change over</span>
+        <Segmented Options="Options" Value="@View.Range" ValueChanged="View.SetRange" Label="Change over" />
+        <input class="narrow" inputmode="numeric" aria-label="Number of entries" placeholder="#" value="@(IsCustom ? View.Range : null)" @onchange="Set" />
+        <span class="label">entries</span>
+    </span>
+}
+
+@code {
+    private static readonly IReadOnlyList<(string Value, string Text)> Options =
+        [("1", "1"), ("6", "6"), ("13", "13"), ("26", "26"), ("ytd", "YTD"), ("all", "All")];
+
+    [Parameter]
+    public bool Compact { get; set; }
+
+    private bool IsCustom => Options.All(option => option.Value != View.Range);
+
+    private void Set(ChangeEventArgs args) => View.SetRange(args.Value?.ToString() ?? "1");
+}

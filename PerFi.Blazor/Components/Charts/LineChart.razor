@@ -1,0 +1,40 @@
+@* One value over time, with the scale fitted to it. *@
+<ChartContainer Draw="Draw" />
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartColumn> Columns { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Color { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public double Height { get; set; } = 130;
+
+    private string Draw(double width)
+    {
+        if (Columns.Count == 0)
+            return string.Empty;
+
+        var values = Columns.Select(c => (double)c.Values[0]).ToList();
+        double low = values.Min(), high = values.Max();
+        var room = (high - low) * .15;
+        if (room == 0)
+            room = Math.Abs(high) * .05 is var share && share > 0 ? share : 1;
+
+        var frame = new ChartFrame(low - room, high + room, width, Height);
+        var count = Columns.Count;
+        frame.Polyline(values.Select((value, i) => (frame.Spread(i, count), frame.Y(value))), Color);
+        frame.XLabel(ChartFrame.Left, Columns[0].Label, "start");
+        if (count > 1)
+            frame.XLabel(width - ChartFrame.Right, Columns[^1].Label, "end");
+
+        for (var i = 0; i < count; i++)
+            frame.Hit(frame.Spread(i, count), frame.PlotWidth / count, Columns[i].Title, [new TipRow(string.Empty, Fmt.Money(Columns[i].Values[0]))]);
+
+        return frame.Svg(Label);
+    }
+}

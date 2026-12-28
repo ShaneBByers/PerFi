@@ -1,0 +1,27 @@
+@using System.Globalization
+
+<div class="meter">
+    <span>@Label</span>
+    <div class="track"><span style="width:@Width;background:@Color"></span></div>
+    <span class="num small">@Text</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public decimal Used { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal Total { get; set; }
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public string Color { get; set; } = "var(--retirement)";
+
+    private string Width => string.Create(CultureInfo.InvariantCulture,
+        $"{Math.Clamp(Total > 0 ? Used / Total * 100 : 0, 0, 100):0.##}%");
+}

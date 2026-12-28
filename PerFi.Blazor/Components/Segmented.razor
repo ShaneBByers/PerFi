@@ -1,0 +1,20 @@
+<span class="seg" role="group" aria-label="@Label">
+    @foreach (var (value, text) in Options)
+    {
+        <button type="button" class="@(value == Value ? "on" : null)" aria-pressed="@(value == Value ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(value)">@text</button>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Value, string Text)> Options { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+}

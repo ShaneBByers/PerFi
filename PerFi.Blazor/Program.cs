@@ -20,6 +20,7 @@ builder.Services.AddAuthorizationCore();
 builder.Services.AddApexCharts();
 builder.Services.AddScoped<IToastService, ToastService>();
 builder.Services.AddScoped<IDateRangeService, DateRangeService>();
+builder.Services.AddScoped<ViewState>();
 builder.Services.AddScoped<PerFiAuthenticationStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<PerFiAuthenticationStateProvider>());
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -110,6 +111,12 @@ builder.Services.AddHttpClient<ITransactionsApiClient, TransactionsApiClient>(cl
 	.AddHttpMessageHandler<AuthMessageHandler>();
 
 builder.Services.AddHttpClient<INetWorthProjectionApiClient, NetWorthProjectionApiClient>(client =>
+{
+	client.BaseAddress = new Uri(apiBaseUrl);
+}).AddHttpMessageHandler<CookieRequestHandler>()
+	.AddHttpMessageHandler<AuthMessageHandler>();
+
+builder.Services.AddHttpClient<InsightsApiClient>(client =>
 {
 	client.BaseAddress = new Uri(apiBaseUrl);
 }).AddHttpMessageHandler<CookieRequestHandler>()
