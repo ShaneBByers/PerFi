@@ -1,10 +1,77 @@
-﻿@page "/"
+@page "/"
 @attribute [Authorize]
-@inject NavigationManager NavigationManager
+@inject InsightsApiClient Insights
+@inject ViewState View
+@implements IDisposable
+
+<PageTitle>Home</PageTitle>
+
+<div class="pf-head"><h1>Home</h1></div>
+
+<Loader T="HomeOverview" Key="@View.Range" Load="Load" Context="data">
+    <section class="pf-card">
+        <div class="pf-row wrap">
+            <div class="stats" style="flex:1">
+                <Stat Label="Last update" Value="@(data.Update.LastEntry is { } last ? Fmt.Date(last) : Fmt.None)" />
+                <Stat Label="Due" Value="@(data.Update.Due is { } due ? Fmt.Date(due) : Fmt.None)" Tone="warn" />
+                <Stat Label="Contributions" Value="@Fmt.Money(data.Update.ToCopy)" Sub="to copy" />
+            </div>
+            <a class="pf-update" href="update">Update</a>
+        </div>
+    </section>
+
+    <div class="grid2">
+        <Card Title="Net Worth" Link="networth">
+            <Side><RangeControl Compact="true" /></Side>
+            <ChildContent>
+                @if (data.Update.LastEntry is null)
+                {
+                    <div class="pf-empty">—</div>
+                }
+                else
+                {
+                    <div class="big">@Fmt.Money(data.NetWorth)</div>
+                    <div class="@Fmt.Tone(data.Change.Net)">@Fmt.Delta(data.Change.Net) <span class="muted small">@Labels.Range(View.Range, data.BaselineDate)</span></div>
+                    <BreakdownLines Change="data.Change" Grouped="true" />
+                }
+            </ChildContent>
+        </Card>
+
+        <Card Title="@($"Invested · {data.Invested.Year}")" Link="savings">
+            <div class="big">@Fmt.Money(data.Invested.SoFar)</div>
+            <div class="muted">@Fmt.Money(data.Invested.FullYear) full year</div>
+            <Line Label="Yours" Value="@($"{Fmt.Rate(data.Invested.YourRate)} of gross")" />
+            <Line Label="With employer" Value="@($"{Fmt.Rate(data.Invested.TotalRate)} of gross")" />
+        </Card>
+
+        <Card Title="@(data.Spending.Month is { } month ? $"Spending · {Fmt.MonthName(month)}" : "Spending")" Link="spending">
+            @if (data.Spending.Month is null)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="big">@Fmt.Money(data.Spending.Total)</div>
+                <div class="@(data.Spending.Difference > 5 ? "down" : data.Spending.Difference < -5 ? "up" : "muted")">@Fmt.Delta(data.Spending.Difference) vs 3-mo avg</div>
+                @foreach (var mover in data.Spending.Movers)
+                {
+                    <Line Label="@mover.Name">
+                        @Fmt.Money(mover.Amount) <span class="small @(mover.Difference > 0 ? "down" : "up")">@Fmt.Delta(mover.Difference)</span>
+                    </Line>
+                }
+            }
+        </Card>
+
+        <Card Title="Retirement" Link="retirement" Planned="true" />
+    </div>
+</Loader>
 
 @code {
-	protected override void OnInitialized()
-	{
-		NavigationManager.NavigateTo("/networth", replace: true);
-	}
+    private Task<HomeOverview> Load() => Insights.GetAsync<HomeOverview>($"api/home?range={View.Range}");
+
+    protected override void OnInitialized() => View.RangeChanged += Changed;
+
+    private void Changed() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => View.RangeChanged -= Changed;
 }
