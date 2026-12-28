@@ -8,7 +8,7 @@
 @inject IAccountTypeGroupsApiClient AccountTypeGroupsApiClient
 @inject ITransactionCategoryGroupsApiClient TransactionCategoryGroupsApiClient
 @inject ITransactionCategoriesApiClient TransactionCategoriesApiClient
-@inject IAccountContributionPlansApiClient AccountContributionPlansApiClient
+@inject InsightsApiClient Insights
 @inject IJSRuntime JSRuntime
 @inject IToastService ToastService
 @inject PerFi.Blazor.Auth.IAuthService AuthService
@@ -22,6 +22,8 @@
         <button type="button" @onclick="SignOutAsync">Sign out</button>
     </header>
 
+    <Tabs Base="settings" Current="@activeSection"
+          Items="@([new("profile", "Profile"), new("salary", "Salary"), new("accounts", "Accounts"), new("account-types", "Account types"), new("transaction-categories", "Categories")])" />
 
     <div class="settings-shell">
         <div class="settings-content">
@@ -31,7 +33,6 @@
                     <div class="content-section-header">
                         <div>
                             <h2>Personal Info</h2>
-                            <p>Birth date and pay cycle drive age and pay-period calculations; the percentages drive future projections.</p>
                         </div>
                     </div>
 
@@ -85,6 +86,8 @@
                         </EditForm>
                     }
                 </section>
+
+                <Card Title="Taxes and Social Security" Planned="true" />
             }
 
             @if (activeSection == "salary")
@@ -93,7 +96,6 @@
                     <div class="content-section-header">
                         <div>
                             <h2>Salary History</h2>
-                            <p>Track dated salary entries used for historical and future salary projections.</p>
                         </div>
                         <button class="btn btn-primary" type="button" @onclick="StartCreateSalaryProgression">Add Entry</button>
                     </div>
@@ -139,7 +141,6 @@
                     <div class="content-section-header">
                         <div>
                             <h2>Accounts</h2>
-                            <p>Expand an institution to manage the accounts within it.</p>
                         </div>
                         <button class="btn btn-primary" type="button" @onclick="StartCreateInstitution">Add Institution</button>
                     </div>
@@ -158,6 +159,8 @@
                                         <th>Type</th>
                                         <th>Group</th>
                                         <th>Growth %</th>
+                                        <th>Tax <span class="pf-badge plan">Planned</span></th>
+                                        <th>Source <span class="pf-badge plan">Planned</span></th>
                                         <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
@@ -170,7 +173,7 @@
                                             <td class="order-column">
                                                 <OrderStepper OnMoveUp="() => MoveInstitutionAsync(institution.Id, -1)" OnMoveDown="() => MoveInstitutionAsync(institution.Id, 1)" />
                                             </td>
-                                            <td colspan="4">
+                                            <td colspan="6">
                                                 <button class="btn btn-sm btn-link expand-toggle" type="button" aria-label="@(isExpanded ? "Collapse institution" : "Expand institution")" @onclick="() => ToggleInstitutionExpanded(institution.Id)">
                                                     <span class="expand-caret @(isExpanded ? "expanded" : null)">&#9656;</span>
                                                 </button>
@@ -192,7 +195,7 @@
                                             {
                                                 <tr class="type-row">
                                                     <td></td>
-                                                    <td colspan="5" class="row-subtext">No accounts at this institution yet.</td>
+                                                    <td colspan="7" class="row-subtext">No accounts at this institution yet.</td>
                                                 </tr>
                                             }
                                             @foreach (var account in institutionAccounts)
@@ -205,6 +208,8 @@
                                                     <td>@account.Type.Name</td>
                                                     <td>@account.Type.Group.Name</td>
                                                     <td>@account.ExpectedAnnualGrowthPercentage.ToString("0.####")%</td>
+                                                    <td>—</td>
+                                                    <td>—</td>
                                                     <td class="text-end">
                                                         <div class="row-actions">
                                                             <button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => StartEditAccount(account)">Edit</button>
@@ -228,7 +233,6 @@
                     <div class="content-section-header">
                         <div>
                             <h2>Account Types</h2>
-                            <p>Expand a group to manage the account types within it.</p>
                         </div>
                         <button class="btn btn-primary" type="button" @onclick="StartCreateAccountTypeGroup">Add Group</button>
                     </div>
@@ -244,6 +248,7 @@
                                     <tr>
                                         <th class="order-column"><span class="visually-hidden">Reorder</span></th>
                                         <th>Name</th>
+                                        <th>Kind</th>
                                         <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
@@ -256,7 +261,7 @@
                                             <td class="order-column">
                                                 <OrderStepper OnMoveUp="() => MoveAccountTypeGroupAsync(group.Id, -1)" OnMoveDown="() => MoveAccountTypeGroupAsync(group.Id, 1)" />
                                             </td>
-                                            <td>
+                                            <td colspan="2">
                                                 <button class="btn btn-sm btn-link expand-toggle" type="button" aria-label="@(isExpanded ? "Collapse group" : "Expand group")" @onclick="() => ToggleAccountTypeGroupExpanded(group.Id)">
                                                     <span class="expand-caret @(isExpanded ? "expanded" : null)">&#9656;</span>
                                                 </button>
@@ -278,7 +283,7 @@
                                             {
                                                 <tr class="type-row">
                                                     <td></td>
-                                                    <td colspan="2" class="row-subtext">No account types in this group yet.</td>
+                                                    <td colspan="3" class="row-subtext">No account types in this group yet.</td>
                                                 </tr>
                                             }
                                             @foreach (var type in groupTypes)
@@ -288,6 +293,7 @@
                                                         <OrderStepper OnMoveUp="() => MoveAccountTypeWithinGroupAsync(group.Id, type.Id, -1)" OnMoveDown="() => MoveAccountTypeWithinGroupAsync(group.Id, type.Id, 1)" />
                                                     </td>
                                                     <td class="type-name-cell">@type.Name</td>
+                                                    <td>@(typeKinds.TryGetValue(type.Id, out var kind) ? Labels.Kind(kind) : "—")</td>
                                                     <td class="text-end">
                                                         <div class="row-actions">
                                                             <button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => StartEditAccountType(type)">Edit</button>
@@ -311,7 +317,6 @@
                     <div class="content-section-header">
                         <div>
                             <h2>Transaction Categories</h2>
-                            <p>Expand a group to manage the categories within it.</p>
                         </div>
                         <button class="btn btn-primary" type="button" @onclick="StartCreateTransactionCategoryGroup">Add Group</button>
                     </div>
@@ -739,158 +744,6 @@
     }
 </Modal>
 
-<Modal Title="@($"Contribution Plans - {selectedAccount?.Name}")"
-       IsVisible="@showContributionsModal"
-       OnClose="CloseContributionsModal">
-    @if (selectedAccount is not null)
-    {
-        <EmptyState IsVisible="@(selectedAccountContributionPlans.Count == 0)" Message="No contribution plans yet." />
-
-        @if (selectedAccountContributionPlans.Count > 0)
-        {
-            <ul class="relationship-list">
-                @foreach (var plan in selectedAccountContributionPlans)
-                {
-                    <li>
-                        <div class="d-flex justify-content-between gap-2 align-items-start">
-                            <div class="small">
-                                <strong>@plan.ContributorType</strong>
-                                <div>Effective @plan.EffectiveDate.ToString("yyyy-MM-dd")</div>
-                                <div>$@plan.DollarAmountPerPayCycle.ToString("0.##")/cycle (+$@plan.DollarAmountPerPayCycleAnnualIncrease.ToString("0.##")/yr)</div>
-                                <div>$@plan.DollarAmountAnnual.ToString("0.##")/yr (+$@plan.DollarAmountAnnualIncrease.ToString("0.##")/yr)</div>
-                                <div>@plan.PercentagePerPayCycle.ToString("0.####")%/cycle (+@plan.PercentagePerPayCycleAnnualIncrease.ToString("0.####")%/yr)</div>
-                                <div>@plan.PercentageAnnual.ToString("0.####")%/yr (+@plan.PercentageAnnualIncrease.ToString("0.####")%/yr)</div>
-                            </div>
-                            <div class="d-flex flex-column gap-1">
-                                <button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => StartEditContributionPlan(plan)">Edit</button>
-                                <button class="btn btn-sm btn-outline-danger" type="button" @onclick="() => DeleteContributionPlanAsync(plan.Id)">Delete</button>
-                            </div>
-                        </div>
-                    </li>
-                }
-            </ul>
-        }
-
-        <hr />
-
-        @if (editContributionPlanModel is null)
-        {
-            <h4 class="h6">Add Plan</h4>
-            <EditForm Model="createContributionPlanModel" OnValidSubmit="CreateContributionPlanAsync">
-                <DataAnnotationsValidator />
-                <div class="row g-2">
-                    <div class="col-12">
-                        <label class="form-label small" for="planContributorType">Contributor</label>
-                        <InputSelect id="planContributorType" class="form-select form-select-sm" @bind-Value="createContributionPlanModel.ContributorType">
-                            @foreach (var contributorType in Enum.GetValues<ContributionContributorType>())
-                            {
-                                <option value="@contributorType">@contributorType</option>
-                            }
-                        </InputSelect>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small" for="planEffectiveDate">Effective Date</label>
-                        <InputDate id="planEffectiveDate" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.EffectiveDate" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planDollarPerCycle">$/Cycle</label>
-                        <InputNumber id="planDollarPerCycle" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.DollarAmountPerPayCycle" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planDollarPerCycleIncrease">$/Cycle +/yr</label>
-                        <InputNumber id="planDollarPerCycleIncrease" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.DollarAmountPerPayCycleAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planDollarAnnual">$/Year</label>
-                        <InputNumber id="planDollarAnnual" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.DollarAmountAnnual" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planDollarAnnualIncrease">$/Year +/yr</label>
-                        <InputNumber id="planDollarAnnualIncrease" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.DollarAmountAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planPercentPerCycle">%/Cycle</label>
-                        <InputNumber id="planPercentPerCycle" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.PercentagePerPayCycle" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planPercentPerCycleIncrease">%/Cycle +/yr</label>
-                        <InputNumber id="planPercentPerCycleIncrease" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.PercentagePerPayCycleAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planPercentAnnual">%/Year</label>
-                        <InputNumber id="planPercentAnnual" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.PercentageAnnual" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="planPercentAnnualIncrease">%/Year +/yr</label>
-                        <InputNumber id="planPercentAnnualIncrease" class="form-control form-control-sm" @bind-Value="createContributionPlanModel.PercentageAnnualIncrease" />
-                    </div>
-                    <div class="col-12">
-                        <button class="btn btn-sm btn-primary" type="submit" disabled="@isSubmitting">Add Plan</button>
-                    </div>
-                </div>
-            </EditForm>
-        }
-        else
-        {
-            <h4 class="h6">Edit Plan</h4>
-            <EditForm Model="editContributionPlanModel" OnValidSubmit="UpdateContributionPlanAsync">
-                <DataAnnotationsValidator />
-                <div class="row g-2">
-                    <div class="col-12">
-                        <label class="form-label small" for="editPlanContributorType">Contributor</label>
-                        <InputSelect id="editPlanContributorType" class="form-select form-select-sm" @bind-Value="editContributionPlanModel.ContributorType">
-                            @foreach (var contributorType in Enum.GetValues<ContributionContributorType>())
-                            {
-                                <option value="@contributorType">@contributorType</option>
-                            }
-                        </InputSelect>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small" for="editPlanEffectiveDate">Effective Date</label>
-                        <InputDate id="editPlanEffectiveDate" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.EffectiveDate" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanDollarPerCycle">$/Cycle</label>
-                        <InputNumber id="editPlanDollarPerCycle" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.DollarAmountPerPayCycle" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanDollarPerCycleIncrease">$/Cycle +/yr</label>
-                        <InputNumber id="editPlanDollarPerCycleIncrease" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.DollarAmountPerPayCycleAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanDollarAnnual">$/Year</label>
-                        <InputNumber id="editPlanDollarAnnual" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.DollarAmountAnnual" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanDollarAnnualIncrease">$/Year +/yr</label>
-                        <InputNumber id="editPlanDollarAnnualIncrease" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.DollarAmountAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanPercentPerCycle">%/Cycle</label>
-                        <InputNumber id="editPlanPercentPerCycle" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.PercentagePerPayCycle" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanPercentPerCycleIncrease">%/Cycle +/yr</label>
-                        <InputNumber id="editPlanPercentPerCycleIncrease" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.PercentagePerPayCycleAnnualIncrease" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanPercentAnnual">%/Year</label>
-                        <InputNumber id="editPlanPercentAnnual" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.PercentageAnnual" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small" for="editPlanPercentAnnualIncrease">%/Year +/yr</label>
-                        <InputNumber id="editPlanPercentAnnualIncrease" class="form-control form-control-sm" @bind-Value="editContributionPlanModel.PercentageAnnualIncrease" />
-                    </div>
-                    <div class="col-12 d-flex gap-2">
-                        <button class="btn btn-sm btn-primary" type="submit" disabled="@isSubmitting">Save</button>
-                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="CancelContributionPlanEdit">Cancel</button>
-                    </div>
-                </div>
-            </EditForm>
-        }
-    }
-</Modal>
-
 @code {
     private readonly List<AccountResponse> accounts = [];
     private readonly List<InstitutionResponse> institutions = [];
@@ -909,7 +762,6 @@
     private readonly CreateTransactionCategoryGroupModel createTransactionCategoryGroupModel = new();
     private readonly CreateTransactionCategoryModel createTransactionCategoryModel = new();
     private readonly CreateSalaryProgressionModel createSalaryProgressionModel = new();
-    private readonly CreateContributionPlanModel createContributionPlanModel = new();
 
     private EditInstitutionModel? editInstitutionModel;
     private EditAccountModel? editAccountModel;
@@ -918,7 +770,6 @@
     private EditTransactionCategoryGroupModel? editTransactionCategoryGroupModel;
     private EditTransactionCategoryModel? editTransactionCategoryModel;
     private EditSalaryProgressionModel? editSalaryProgressionModel;
-    private EditContributionPlanModel? editContributionPlanModel;
 
     private bool isCreatingInstitution;
     private bool isCreatingAccount;
@@ -927,10 +778,7 @@
     private bool isCreatingTransactionCategoryGroup;
     private bool isCreatingTransactionCategory;
     private bool isCreatingSalaryProgression;
-    private bool showContributionsModal;
 
-    private AccountResponse? selectedAccount;
-    private readonly List<AccountContributionPlanResponse> selectedAccountContributionPlans = [];
     private readonly HashSet<int> expandedAccountTypeGroupIds = [];
     private readonly HashSet<int> knownAccountTypeGroupIds = [];
     private readonly HashSet<int> expandedInstitutionIds = [];
@@ -940,6 +788,7 @@
 
     private bool isLoading = true;
     private bool isSubmitting;
+    private Dictionary<int, AccountKind> typeKinds = [];
     private string activeSection = "profile";
 
     [Parameter]
@@ -993,6 +842,9 @@
 
             accountTypeGroups.Clear();
             accountTypeGroups.AddRange(await AccountTypeGroupsApiClient.GetAllAsync());
+
+            typeKinds = (await Insights.GetAsync<IReadOnlyList<AccountTypeKind>>("api/accounttypes/kinds"))
+                .ToDictionary(item => item.AccountTypeId, item => item.Kind);
 
             foreach (var group in accountTypeGroups)
             {
@@ -1313,144 +1165,6 @@
 
         ToastService.ShowSuccess("Account deleted.");
         await LoadAllAsync();
-    }
-
-    private async Task OpenContributionsModalAsync(int accountId)
-    {
-        selectedAccount = await AccountsApiClient.GetByIdAsync(accountId);
-
-        selectedAccountContributionPlans.Clear();
-        editContributionPlanModel = null;
-        if (selectedAccount is not null)
-        {
-            selectedAccountContributionPlans.AddRange(await AccountContributionPlansApiClient.GetAllByAccountIdAsync(selectedAccount.Id));
-        }
-
-        showContributionsModal = true;
-    }
-
-    private void CloseContributionsModal()
-    {
-        showContributionsModal = false;
-        selectedAccount = null;
-        selectedAccountContributionPlans.Clear();
-        editContributionPlanModel = null;
-    }
-
-    private async Task CreateContributionPlanAsync()
-    {
-        if (selectedAccount is null)
-            return;
-
-        isSubmitting = true;
-
-        var request = new CreateAccountContributionPlanRequest(
-            createContributionPlanModel.ContributorType,
-            createContributionPlanModel.EffectiveDate,
-            createContributionPlanModel.DollarAmountPerPayCycle,
-            createContributionPlanModel.DollarAmountPerPayCycleAnnualIncrease,
-            createContributionPlanModel.DollarAmountAnnual,
-            createContributionPlanModel.DollarAmountAnnualIncrease,
-            createContributionPlanModel.PercentagePerPayCycle,
-            createContributionPlanModel.PercentagePerPayCycleAnnualIncrease,
-            createContributionPlanModel.PercentageAnnual,
-            createContributionPlanModel.PercentageAnnualIncrease);
-
-        var result = await AccountContributionPlansApiClient.CreateAsync(selectedAccount.Id, request);
-        isSubmitting = false;
-
-        if (!result.IsSuccess)
-        {
-            ToastService.ShowFailure(result.ErrorMessage, result.ValidationErrors);
-            return;
-        }
-
-        createContributionPlanModel.ContributorType = ContributionContributorType.Self;
-        createContributionPlanModel.EffectiveDate = DateOnly.FromDateTime(DateTime.Today);
-        createContributionPlanModel.DollarAmountPerPayCycle = 0;
-        createContributionPlanModel.DollarAmountPerPayCycleAnnualIncrease = 0;
-        createContributionPlanModel.DollarAmountAnnual = 0;
-        createContributionPlanModel.DollarAmountAnnualIncrease = 0;
-        createContributionPlanModel.PercentagePerPayCycle = 0;
-        createContributionPlanModel.PercentagePerPayCycleAnnualIncrease = 0;
-        createContributionPlanModel.PercentageAnnual = 0;
-        createContributionPlanModel.PercentageAnnualIncrease = 0;
-        ToastService.ShowSuccess("Contribution plan saved.");
-        await OpenContributionsModalAsync(selectedAccount.Id);
-    }
-
-    private void StartEditContributionPlan(AccountContributionPlanResponse plan)
-    {
-        editContributionPlanModel = new EditContributionPlanModel
-        {
-            Id = plan.Id,
-            ContributorType = plan.ContributorType,
-            EffectiveDate = plan.EffectiveDate,
-            DollarAmountPerPayCycle = plan.DollarAmountPerPayCycle,
-            DollarAmountPerPayCycleAnnualIncrease = plan.DollarAmountPerPayCycleAnnualIncrease,
-            DollarAmountAnnual = plan.DollarAmountAnnual,
-            DollarAmountAnnualIncrease = plan.DollarAmountAnnualIncrease,
-            PercentagePerPayCycle = plan.PercentagePerPayCycle,
-            PercentagePerPayCycleAnnualIncrease = plan.PercentagePerPayCycleAnnualIncrease,
-            PercentageAnnual = plan.PercentageAnnual,
-            PercentageAnnualIncrease = plan.PercentageAnnualIncrease
-        };
-    }
-
-    private void CancelContributionPlanEdit() => editContributionPlanModel = null;
-
-    private async Task UpdateContributionPlanAsync()
-    {
-        if (selectedAccount is null || editContributionPlanModel is null)
-            return;
-
-        isSubmitting = true;
-
-        var request = new UpdateAccountContributionPlanRequest(
-            editContributionPlanModel.ContributorType,
-            editContributionPlanModel.EffectiveDate,
-            editContributionPlanModel.DollarAmountPerPayCycle,
-            editContributionPlanModel.DollarAmountPerPayCycleAnnualIncrease,
-            editContributionPlanModel.DollarAmountAnnual,
-            editContributionPlanModel.DollarAmountAnnualIncrease,
-            editContributionPlanModel.PercentagePerPayCycle,
-            editContributionPlanModel.PercentagePerPayCycleAnnualIncrease,
-            editContributionPlanModel.PercentageAnnual,
-            editContributionPlanModel.PercentageAnnualIncrease);
-
-        var result = await AccountContributionPlansApiClient.UpdateAsync(selectedAccount.Id, editContributionPlanModel.Id, request);
-        isSubmitting = false;
-
-        if (!result.IsSuccess)
-        {
-            ToastService.ShowFailure(result.ErrorMessage, result.ValidationErrors);
-            return;
-        }
-
-        editContributionPlanModel = null;
-        ToastService.ShowSuccess("Contribution plan updated.");
-        await OpenContributionsModalAsync(selectedAccount.Id);
-    }
-
-    private async Task DeleteContributionPlanAsync(int id)
-    {
-        if (selectedAccount is null)
-            return;
-
-
-        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Delete this contribution plan?");
-        if (!confirmed)
-            return;
-
-        var result = await AccountContributionPlansApiClient.DeleteAsync(selectedAccount.Id, id);
-        if (!result.IsSuccess)
-        {
-            ToastService.ShowFailure(result.ErrorMessage, result.ValidationErrors);
-            return;
-        }
-
-        ToastService.ShowSuccess("Contribution plan deleted.");
-        await OpenContributionsModalAsync(selectedAccount.Id);
     }
 
     private void StartCreateAccountType(int groupId = 0)
@@ -1895,35 +1609,6 @@
         public int InstitutionId { get; set; }
         public int AccountTypeId { get; set; }
         public decimal ExpectedAnnualGrowthPercentage { get; set; }
-    }
-
-    private sealed class CreateContributionPlanModel
-    {
-        public ContributionContributorType ContributorType { get; set; } = ContributionContributorType.Self;
-        public DateOnly EffectiveDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
-        public decimal DollarAmountPerPayCycle { get; set; }
-        public decimal DollarAmountPerPayCycleAnnualIncrease { get; set; }
-        public decimal DollarAmountAnnual { get; set; }
-        public decimal DollarAmountAnnualIncrease { get; set; }
-        public decimal PercentagePerPayCycle { get; set; }
-        public decimal PercentagePerPayCycleAnnualIncrease { get; set; }
-        public decimal PercentageAnnual { get; set; }
-        public decimal PercentageAnnualIncrease { get; set; }
-    }
-
-    private sealed class EditContributionPlanModel
-    {
-        public int Id { get; set; }
-        public ContributionContributorType ContributorType { get; set; }
-        public DateOnly EffectiveDate { get; set; }
-        public decimal DollarAmountPerPayCycle { get; set; }
-        public decimal DollarAmountPerPayCycleAnnualIncrease { get; set; }
-        public decimal DollarAmountAnnual { get; set; }
-        public decimal DollarAmountAnnualIncrease { get; set; }
-        public decimal PercentagePerPayCycle { get; set; }
-        public decimal PercentagePerPayCycleAnnualIncrease { get; set; }
-        public decimal PercentageAnnual { get; set; }
-        public decimal PercentageAnnualIncrease { get; set; }
     }
 
     private sealed class CreateAccountTypeModel

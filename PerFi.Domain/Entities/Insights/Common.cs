@@ -16,6 +16,8 @@ public sealed record ChangeBreakdown(
 
 public sealed record DatedValue(DateOnly Date, decimal Value);
 
+public sealed record AccountTypeKind(int AccountTypeId, AccountKind Kind);
+
 public sealed record AccountAmount(int AccountId, string Name, decimal Balance, decimal Change);
 
 public sealed record ContributionEntry(

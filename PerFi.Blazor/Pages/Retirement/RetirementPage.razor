@@ -1,0 +1,97 @@
+@page "/retirement/{Tab?}"
+@attribute [Authorize]
+@inject InsightsApiClient Insights
+
+<PageTitle>Retirement</PageTitle>
+
+<div class="pf-head"><h1>Retirement</h1></div>
+
+<Tabs Base="retirement" Current="@Current"
+      Items="@([new("overview", "Overview"), new("age", "Retire age", true), new("budget", "Budget", true), new("withdrawals", "Withdrawals", true), new("simulations", "Simulations", true), new("allocation", "Allocation", true)])" />
+
+@switch (Current)
+{
+    case "age":
+        <Card Title="Retire age" Planned="true" />
+        break;
+    case "budget":
+        <Card Title="Income" Planned="true" />
+        <Card Title="Retirement budget" Planned="true" />
+        break;
+    case "withdrawals":
+        <Card Title="Withdrawals" Planned="true" />
+        break;
+    case "simulations":
+        <Card Title="Monte Carlo" Planned="true" />
+        break;
+    case "allocation":
+        <Card Title="Allocation plan" Planned="true" />
+        break;
+    default:
+        <Loader T="RetirementOverview" Load="Load" Context="data">
+            @if (!data.HasConfiguration)
+            {
+                <Card Title="Profile needed">
+                    <a href="settings/profile">Settings</a>
+                </Card>
+            }
+            else
+            {
+                <section class="pf-card">
+                    <div class="stats">
+                        <Stat Label="@($"Invested at {data.RetirementAge}")" Value="@Fmt.Short(data.Value)" />
+                        <Stat Label="4% per year" Value="@Fmt.Money(data.FourPercent)" Sub="before tax" />
+                        <Stat Label="@($"Salary at {data.RetirementAge}")" Value="@Fmt.Money(data.Salary)" />
+                        <Stat Label="Income vs salary" Value="@(data.IncomeVsSalary is { } share ? $"{Math.Round(share)}%" : Fmt.None)"
+                              Tone="@(data.IncomeVsSalary >= 100 ? "up" : "warn")" />
+                    </div>
+                </section>
+
+                <Card Title="Investments by age">
+                    <Side><span class="small muted">today’s dollars</span></Side>
+                    <ChildContent>
+                        <AgeChart Label="Investments by age" Series="Lines(data)" Markers="@([new(data.RetirementAge, "Retire")])" />
+                    </ChildContent>
+                </Card>
+
+                <Card Title="What if" Planned="true" />
+                <Card Title="Stop investing" Planned="true" />
+
+                <section class="pf-card">
+                    <details>
+                        <summary><b>Year by year</b></summary>
+                        <div class="table-wrap scroll-y">
+                            <table class="pf-table">
+                                <tr><th>Age</th><th class="num">Added</th><th class="num">Growth</th><th class="num">Balance</th></tr>
+                                @foreach (var year in data.Years)
+                                {
+                                    <tr>
+                                        <td>@year.Age</td>
+                                        <td class="num">@Fmt.Money(year.Added)</td>
+                                        <td class="num">@Fmt.Money(year.Growth)</td>
+                                        <td class="num">@Fmt.Money(year.Balance)</td>
+                                    </tr>
+                                }
+                            </table>
+                        </div>
+                    </details>
+                </section>
+            }
+        </Loader>
+        break;
+}
+
+@code {
+    [Parameter]
+    public string? Tab { get; set; }
+
+    private string Current => Tab is "age" or "budget" or "withdrawals" or "simulations" or "allocation" ? Tab : "overview";
+
+    private Task<RetirementOverview> Load() => Insights.GetAsync<RetirementOverview>("api/retirement/overview");
+
+    private static IReadOnlyList<AgeSeries> Lines(RetirementOverview data) =>
+    [
+        new("Actual", "#fff", [.. data.History.Select(p => (p.Age, p.Value))]),
+        new("Projected", "var(--retirement)", [.. data.Projection.Select(p => (p.Age, p.Value))], Dashed: true)
+    ];
+}

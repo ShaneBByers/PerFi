@@ -27,6 +27,11 @@ public class AccountTypesController(
         return Ok(response);
     }
 
+    // Read-only until the kind becomes a stored field.
+    [HttpGet("kinds")]
+    public async Task<IActionResult> GetKinds([FromServices] IAccountKindService accountKindService)
+        => Ok(await accountKindService.GetKindsAsync(HttpContext.RequestAborted));
+
     [HttpGet("{id}")]
     public async Task<IActionResult> Get([FromRoute] int id)
     {

@@ -25,7 +25,9 @@
             return string.Empty;
 
         var minAge = (double)points.Min(p => p.Age);
-        var maxAge = Math.Max((double)points.Max(p => p.Age), minAge + 1);
+        // The axis reaches every marker, such as a retirement date just after the last projected quarter.
+        var maxAge = (double)points.Select(p => p.Age).Concat(Markers.Select(m => m.Age)).Max();
+        maxAge = Math.Max(maxAge, minAge + 1);
         var top = Math.Max(1, (double)points.Max(p => p.Value)) * 1.05;
         var frame = new ChartFrame(0, top, width, Height);
         double X(double age) => ChartFrame.Left + (age - minAge) / (maxAge - minAge) * frame.PlotWidth;

@@ -1,0 +1,11 @@
+@page "/projection/{*Rest}"
+@inject NavigationManager Navigation
+
+@* Addresses from the previous layout. *@
+
+@code {
+    [Parameter]
+    public string? Rest { get; set; }
+
+    protected override void OnInitialized() => Navigation.NavigateTo("retirement", replace: true);
+}
