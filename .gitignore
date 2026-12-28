@@ -6,6 +6,8 @@ artifacts/
 # Editor / local tooling
 .vs/
 .idea/
+/.agents/skills/cost-analysis/
+/skills-lock.json
 
 # User / IDE State
 *.user
@@ -31,6 +33,9 @@ webapp_logs.zip
 # Test output
 TestResults/
 *.trx
+
+# Local design mockups
+/docs/mockups/
 
 # OS noise
 .DS_Store
