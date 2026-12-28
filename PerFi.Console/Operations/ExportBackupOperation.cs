@@ -19,7 +19,8 @@ public sealed class ExportBackupOperation(
     ITransactionCategoryGroupService transactionCategoryGroupService,
     ITransactionCategoryService transactionCategoryService,
     ITransactionService transactionService,
-    IContributionService contributionService)
+    IContributionService contributionService,
+    IGoalService goalService)
 {
     public async Task ExecuteAsync(string outputPath, string username, CancellationToken cancellationToken = default)
     {
@@ -69,7 +70,11 @@ public sealed class ExportBackupOperation(
             BuildFinanceSnapshots(snapshots, accountLookup),
             BuildTransactionCategoryGroups(categoryGroups, categories),
             BuildTransactions(transactions, accountLookup),
-            BuildContributions(contributions, accountLookup));
+            BuildContributions(contributions, accountLookup))
+        {
+            Goals = OmitEmpty((await goalService.GetGoalsAsync(cancellationToken))
+                .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate)))
+        };
 
         Directory.CreateDirectory(Path.GetDirectoryName(resolvedPath) is { Length: > 0 } directory ? directory : ".");
         await using (var stream = File.Create(resolvedPath))
@@ -103,6 +108,13 @@ public sealed class ExportBackupOperation(
         }
 
         return lookup;
+    }
+
+    // Sections added after 1.1 are left out when empty.
+    private static IReadOnlyList<T>? OmitEmpty<T>(IEnumerable<T> items)
+    {
+        var list = items.ToList();
+        return list.Count == 0 ? null : list;
     }
 
     private static BackupUserConfiguration? BuildUserConfiguration(UserConfiguration? userConfiguration)

@@ -242,6 +242,22 @@ public static class RequestValidator
         return errors;
     }
 
+    public static IReadOnlyDictionary<string, string[]> ValidateGoal(Requests.SaveGoalRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200)
+            errors[nameof(request.Name)] = ["Name is required, up to 200 characters."];
+
+        if (!Enum.IsDefined(request.Measure))
+            errors[nameof(request.Measure)] = ["Measure is not valid."];
+
+        if (request.TargetAmount <= 0)
+            errors[nameof(request.TargetAmount)] = ["Target amount must be greater than zero."];
+
+        return errors;
+    }
+
     private static IReadOnlyDictionary<string, string[]> ValidateInstitutionName(string? institutionName)
     {
         var errors = new Dictionary<string, string[]>();

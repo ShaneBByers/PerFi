@@ -15,7 +15,10 @@ internal sealed record FinanceData(
     UserConfiguration? Configuration,
     IReadOnlyList<Transaction> Transactions,
     IReadOnlyList<TransactionCategory> Categories,
-    IReadOnlyList<TransactionCategoryGroup> CategoryGroups);
+    IReadOnlyList<TransactionCategoryGroup> CategoryGroups)
+{
+    public IReadOnlyList<Goal> Goals { get; init; } = [];
+}
 
 internal sealed class FinanceDataLoader(
     IAccountRepository accounts,
@@ -28,6 +31,7 @@ internal sealed class FinanceDataLoader(
     ITransactionRepository transactions,
     ITransactionCategoryRepository categories,
     ITransactionCategoryGroupRepository categoryGroups,
+    IGoalRepository goals,
     TimeProvider timeProvider)
 {
     // Sequential on purpose: the repositories share one DbContext.
@@ -43,5 +47,8 @@ internal sealed class FinanceDataLoader(
             await configuration.GetUserConfigurationAsync(cancellationToken),
             await transactions.GetAllTransactionsAsync(cancellationToken),
             await categories.GetAllTransactionCategoriesAsync(cancellationToken),
-            await categoryGroups.GetAllTransactionCategoryGroupsAsync(cancellationToken));
+            await categoryGroups.GetAllTransactionCategoryGroupsAsync(cancellationToken))
+        {
+            Goals = await goals.GetAllAsync(cancellationToken)
+        };
 }

@@ -87,6 +87,12 @@ internal static class ProgressCalculator
                 items.Add(new UpcomingItem(next.Date, UpcomingType.Level, next.Age, Series: series, Level: next.Level));
         }
 
+        foreach (var goal in GoalCalculator.Progress(data, ledger))
+        {
+            if (goal.Estimate is { } reach)
+                items.Add(new UpcomingItem(reach, UpcomingType.Goal, Age(reach), AccountName: goal.Name, Level: goal.TargetAmount));
+        }
+
         foreach (var account in ledger.Accounts.Where(a => a.Kind == AccountKind.Loan))
         {
             if (PayoffEstimate(ledger, account.Id) is { } estimate)

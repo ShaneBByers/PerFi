@@ -393,6 +393,42 @@ namespace PerFi.Infrastructure.Migrations
                     b.ToTable("FinanceSnapshots");
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.GoalEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Measure")
+                        .HasColumnType("int")
+                        .HasColumnName("GoalMeasureId");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Measure");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Goals");
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.InstitutionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -527,6 +563,41 @@ namespace PerFi.Infrastructure.Migrations
                         {
                             Id = 2,
                             Name = "Other"
+                        });
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.GoalMeasure>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("GoalMeasures", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "NetWorth"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "AllInvestments"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "RetirementAccounts"
                         });
                 });
 
@@ -931,6 +1002,21 @@ namespace PerFi.Infrastructure.Migrations
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.FinanceSnapshotEntity", b =>
                 {
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.GoalEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.GoalMeasure>", null)
+                        .WithMany()
+                        .HasForeignKey("Measure")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

@@ -128,7 +128,13 @@ public sealed record DraftContribution(
 // Progress
 public enum GoalMeasure { NetWorth, AllInvestments, RetirementAccounts }
 
-public enum UpcomingType { Plan, Level, Debt, Age }
+public enum UpcomingType { Plan, Level, Debt, Age, Goal }
+
+public sealed record GoalProgress(
+    int Id, string Name, GoalMeasure Measure, decimal TargetAmount, DateOnly? TargetDate, decimal Current, decimal Percent,
+    bool Reached, DateOnly? Estimate, bool? OnTrack);
+
+public sealed record SaveGoalRequest(string Name, GoalMeasure Measure, decimal TargetAmount, DateOnly? TargetDate);
 
 public enum AgeEvent { RuleOf55, EarlyWithdrawal, SocialSecurity, Medicare, RequiredDistributions }
 

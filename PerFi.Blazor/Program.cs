@@ -95,6 +95,12 @@ builder.Services.AddHttpClient<ITransactionsApiClient, TransactionsApiClient>(cl
 }).AddHttpMessageHandler<CookieRequestHandler>()
 	.AddHttpMessageHandler<AuthMessageHandler>();
 
+builder.Services.AddHttpClient<EditApiClient>(client =>
+{
+	client.BaseAddress = new Uri(apiBaseUrl);
+}).AddHttpMessageHandler<CookieRequestHandler>()
+	.AddHttpMessageHandler<AuthMessageHandler>();
+
 builder.Services.AddHttpClient<InsightsApiClient>(client =>
 {
 	client.BaseAddress = new Uri(apiBaseUrl);

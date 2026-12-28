@@ -1,0 +1,126 @@
+@inject InsightsApiClient Insights
+@inject EditApiClient Edits
+@inject IToastService Toasts
+@inject IJSRuntime JS
+
+<Card Title="Goals">
+    <Loader @ref="_loader" T="IReadOnlyList<GoalProgress>" Load="LoadAsync" Context="goals">
+        @foreach (var goal in goals)
+        {
+            <div class="goal" @key="goal.Id">
+                <Meter Label="@goal.Name" Used="goal.Current" Total="goal.TargetAmount" Color="@(goal.Reached ? "var(--up)" : "var(--retirement)")"
+                       Text="@($"{Fmt.Short(goal.Current)} / {Fmt.Short(goal.TargetAmount)}")" />
+                <div class="pf-row wrap">
+                    <span class="small muted">
+                        @Labels.Measure(goal.Measure) · @Status(goal)
+                        @if (goal.OnTrack is { } onTrack && !goal.Reached)
+                        {
+                            <span class="@(onTrack ? "up" : "warn")"> · @(onTrack ? "On track" : "Behind")</span>
+                        }
+                    </span>
+                    <span>
+                        <button type="button" class="small-button" @onclick="() => Start(goal)">Edit</button>
+                        <button type="button" class="small-button" @onclick="() => DeleteAsync(goal)">Delete</button>
+                    </span>
+                </div>
+            </div>
+        }
+    </Loader>
+
+    @if (_draft is null)
+    {
+        <button type="button" @onclick="() => Start(null)">Add goal</button>
+    }
+    else
+    {
+        <div class="editor">
+            <label class="field"><span class="label">Name</span><input @bind="_draft.Name" @bind:event="oninput" /></label>
+            <label class="field"><span class="label">Measure</span>
+                <select @bind="_draft.Measure">
+                    @foreach (var measure in Enum.GetValues<GoalMeasure>())
+                    {
+                        <option value="@measure">@Labels.Measure(measure)</option>
+                    }
+                </select>
+            </label>
+            <label class="field"><span class="label">Target</span><input inputmode="decimal" @bind="_draft.Amount" @bind:event="oninput" /></label>
+            <label class="field"><span class="label">By (optional)</span><input type="date" @bind="_draft.Date" /></label>
+            <div class="pf-row">
+                <button type="button" @onclick="() => _draft = null">Cancel</button>
+                <button type="button" class="primary" @onclick="SaveAsync" disabled="@(!CanSave)">Save</button>
+            </div>
+        </div>
+    }
+</Card>
+
+@code {
+    private sealed class Draft
+    {
+        public int? Id { get; init; }
+        public string Name { get; set; } = string.Empty;
+        public GoalMeasure Measure { get; set; }
+        public string Amount { get; set; } = string.Empty;
+        public DateOnly? Date { get; set; }
+    }
+
+    private Loader<IReadOnlyList<GoalProgress>> _loader = default!;
+    private Draft? _draft;
+    private bool _saving;
+
+    private bool CanSave => !_saving && !string.IsNullOrWhiteSpace(_draft!.Name)
+        && Fmt.TryReadAmount(_draft.Amount, out var amount) && amount > 0;
+
+    private Task<IReadOnlyList<GoalProgress>> LoadAsync() => Insights.GetAsync<IReadOnlyList<GoalProgress>>("api/goals");
+
+    private static string Status(GoalProgress goal)
+    {
+        var parts = new List<string>();
+        if (goal.TargetDate is { } target)
+            parts.Add($"by {Fmt.Month(target)}");
+
+        parts.Add(goal.Reached ? "Reached" : goal.Estimate is { } estimate ? $"~{Fmt.Month(estimate)}" : "—");
+        return string.Join(" · ", parts);
+    }
+
+    private void Start(GoalProgress? goal)
+        => _draft = goal is null
+            ? new Draft()
+            : new Draft { Id = goal.Id, Name = goal.Name, Measure = goal.Measure, Amount = Fmt.Number(goal.TargetAmount), Date = goal.TargetDate };
+
+    private async Task SaveAsync()
+    {
+        if (_draft is null || !Fmt.TryReadAmount(_draft.Amount, out var amount))
+            return;
+
+        _saving = true;
+        var request = new SaveGoalRequest(_draft.Name, _draft.Measure, amount, _draft.Date);
+        var result = _draft.Id is { } id
+            ? await Edits.PutAsync($"api/goals/{id}", request)
+            : await Edits.PostAsync("api/goals", request);
+        _saving = false;
+
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        _draft = null;
+        await _loader.ReloadAsync();
+    }
+
+    private async Task DeleteAsync(GoalProgress goal)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {goal.Name}?"))
+            return;
+
+        var result = await Edits.DeleteAsync($"api/goals/{goal.Id}");
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        await _loader.ReloadAsync();
+    }
+}

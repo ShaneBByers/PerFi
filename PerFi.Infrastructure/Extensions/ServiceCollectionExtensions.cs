@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISalaryProgressionRepository, SalaryProgressionRepository>();
         services.AddScoped<IAccountContributionPlanRepository, AccountContributionPlanRepository>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<IGoalRepository, GoalRepository>();
 
         return services;
     }

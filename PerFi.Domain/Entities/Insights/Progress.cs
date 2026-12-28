@@ -19,7 +19,8 @@ public enum UpcomingType
     Plan,
     Level,
     Debt,
-    Age
+    Age,
+    Goal
 }
 
 public enum AgeEvent

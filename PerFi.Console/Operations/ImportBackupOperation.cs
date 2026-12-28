@@ -24,7 +24,8 @@ public sealed class ImportBackupOperation(
     ITransactionCategoryGroupService transactionCategoryGroupService,
     ITransactionCategoryService transactionCategoryService,
     ITransactionService transactionService,
-    IContributionService contributionService)
+    IContributionService contributionService,
+    IGoalService goalService)
 {
     public async Task ExecuteAsync(string backupPath, string username, bool dryRun, CancellationToken cancellationToken = default)
     {
@@ -96,6 +97,7 @@ public sealed class ImportBackupOperation(
             || await dbContext.Transactions.AnyAsync(t => t.Account.Institution.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Contributions.AnyAsync(c => c.Account.Institution.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.UserConfigurations.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.Goals.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.SalaryProgressions.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken);
 
     private async Task RestoreAsync(BackupDocument document, CancellationToken cancellationToken)
@@ -122,6 +124,23 @@ public sealed class ImportBackupOperation(
         await CreateTransactionsAsync(document.Transactions, categoryIds, accountIds, cancellationToken);
 
         await CreateContributionsAsync(document.Contributions, accountIds, cancellationToken);
+
+        await RestoreGoalsAsync(document.Goals ?? [], cancellationToken);
+    }
+
+    private async Task RestoreGoalsAsync(IReadOnlyList<BackupGoal> goals, CancellationToken cancellationToken)
+    {
+        foreach (var goal in goals)
+        {
+            var result = await goalService.CreateAsync(
+                new SaveGoalCommand(goal.Name, ParseEnum(goal.Measure, GoalMeasure.NetWorth), goal.TargetAmount, goal.TargetDate),
+                cancellationToken);
+
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to create goal '{goal.Name}': {result.Error}");
+        }
+
+        System.Console.WriteLine($"Created {goals.Count} goals.");
     }
 
     private async Task RestoreUserConfigurationAsync(BackupUserConfiguration? userConfiguration, CancellationToken cancellationToken)

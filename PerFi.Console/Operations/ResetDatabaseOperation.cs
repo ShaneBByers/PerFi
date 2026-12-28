@@ -32,6 +32,7 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         System.Console.WriteLine($"- UserConfigurations: {userConfigCount}");
         System.Console.WriteLine($"- SalaryProgressions: {salaryProgressionCount}");
         System.Console.WriteLine($"- AccountContributionPlans: {contributionPlanCount}");
+        System.Console.WriteLine($"- Goals: {await dbContext.Goals.CountAsync(cancellationToken)}");
         System.Console.WriteLine("User accounts (AspNetUsers) are not affected.");
         System.Console.WriteLine();
 
@@ -58,6 +59,7 @@ public sealed class ResetDatabaseOperation(PerFiDbContext dbContext)
         await dbContext.TransactionCategories.ExecuteDeleteAsync(cancellationToken);
         await dbContext.TransactionCategoryGroups.ExecuteDeleteAsync(cancellationToken);
         await dbContext.SalaryProgressions.ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Goals.ExecuteDeleteAsync(cancellationToken);
         await dbContext.UserConfigurations.ExecuteDeleteAsync(cancellationToken);
 
         System.Console.WriteLine("All financial data deleted.");

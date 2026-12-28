@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHomeService, HomeService>();
         services.AddScoped<IProgressService, ProgressService>();
         services.AddScoped<IRetirementService, RetirementService>();
+        services.AddScoped<IGoalService, GoalService>();
 
         return services;
     }

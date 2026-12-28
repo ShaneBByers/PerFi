@@ -1,5 +1,9 @@
 {
- "schemaVersion": "1.4",
+ "schemaVersion": "1.5",
+"goals": [
+ { "name": "Invested $300k", "measure": "AllInvestments", "targetAmount": 300000 },
+ { "name": "Retirement $250k", "measure": "RetirementAccounts", "targetAmount": 250000, "targetDate": "2028-01-01" }
+],
  "exportedAtUtc": "2026-12-27T00:00:00+00:00",
  "username": "ui-example",
  "userConfiguration": {
