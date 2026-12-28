@@ -1,0 +1,99 @@
+@using System.Globalization
+@using System.Text.Json
+@inject InsightsApiClient Insights
+@inject ViewState View
+
+<Loader T="SpendingSummary" Key="@(Month ?? "latest")" Load="Load" Context="data">
+    @if (data.Month is not { } month)
+    {
+        <Card Title="No spending">
+            <a href="spending/transactions">Add a transaction</a>
+        </Card>
+    }
+    else
+    {
+        <section class="pf-card">
+            <div class="stats">
+                <Stat Label="3-mo avg" Value="@Fmt.Money(data.Usual)" />
+                <Stat Label="@Fmt.MonthName(month)" Value="@Fmt.Money(data.Total)" />
+                <Stat Label="Difference" Value="@Fmt.Delta(data.Difference)" Tone="@SpendTone(data.Difference)" />
+            </div>
+        </section>
+
+        <Card Title="Categories">
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr>
+                        <th>Group / category</th>
+                        <th class="num">3-mo avg</th>
+                        <th class="num">@Fmt.MonthName(month)</th>
+                        <th class="hide-phone">Against usual</th>
+                        <th class="num">Difference</th>
+                    </tr>
+                    @foreach (var group in data.Groups)
+                    {
+                        var key = $"spending:{group.Name}";
+                        var open = !View.ClosedGroups.Contains(key);
+                        <tr class="group" @key="key">
+                            <td><button type="button" class="expander" aria-expanded="@(open ? "true" : "false")" @onclick="() => ViewState.Toggle(View.ClosedGroups, key)">@(open ? "▾" : "▸") @group.Name</button></td>
+                            @Cells(group.Summary)
+                        </tr>
+                        @if (open)
+                        {
+                            @foreach (var category in group.Categories)
+                            {
+                                <tr @key="category.Id">
+                                    <td class="indent"><a href="@($"spending/transactions?category={category.Id}&month={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}")">@category.Name</a></td>
+                                    @Cells(category.Summary)
+                                </tr>
+                            }
+                        }
+                    }
+                </table>
+            </div>
+        </Card>
+    }
+</Loader>
+
+@code {
+    // Every row puts "usual" at the same spot, so anything past the line is above average.
+    private const decimal Usual = 45;
+
+    [Parameter]
+    public string? Month { get; set; }
+
+    [Parameter]
+    public EventCallback<SpendingSummary> Loaded { get; set; }
+
+    private async Task<SpendingSummary> Load()
+    {
+        var data = await Insights.GetAsync<SpendingSummary>("api/spending/summary" + (Month is null ? string.Empty : $"?month={Month}"));
+        await Loaded.InvokeAsync(data);
+        return data;
+    }
+
+    private static string SpendTone(decimal? difference) => difference > 5 ? "down" : difference < -5 ? "up" : "muted";
+
+    private static RenderFragment Cells(SpendingLine line) => __builder =>
+    {
+        var width = line.Usual is > 0 ? Math.Min(100, line.Amount / line.Usual.Value * Usual) : line.Amount > 0 ? 100 : 0;
+        var tip = JsonSerializer.Serialize(new
+        {
+            t = "Recent months",
+            r = line.Recent.Select(m => new[] { Fmt.MonthName(m.Date), Fmt.Money(m.Value), string.Empty })
+        });
+
+        <td class="num muted">@Fmt.Money(line.Usual)</td>
+        <td class="num"><b>@Fmt.Money(line.Amount)</b></td>
+        <td class="bar hide-phone">
+            <div class="versus" data-tip="@tip">
+                <span class="fill @SpendTone(line.Difference)" style="width:@(width.ToString("0.##", CultureInfo.InvariantCulture))%"></span>
+                @if (line.Usual is not null)
+                {
+                    <span class="usual" style="left:45%"></span>
+                }
+            </div>
+        </td>
+        <td class="num @SpendTone(line.Difference)">@Fmt.Delta(line.Difference)</td>
+    };
+}

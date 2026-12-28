@@ -1,0 +1,18 @@
+@page "/cash-flow/{*Rest}"
+@inject NavigationManager Navigation
+
+@* Addresses from the previous layout. *@
+
+@code {
+    [Parameter]
+    public string? Rest { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var target = Rest?.StartsWith("contributions", StringComparison.OrdinalIgnoreCase) == true ? "savings"
+            : Rest?.StartsWith("transactions", StringComparison.OrdinalIgnoreCase) == true ? "spending/transactions"
+            : "spending";
+
+        Navigation.NavigateTo(target, replace: true);
+    }
+}

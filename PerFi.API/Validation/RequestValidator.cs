@@ -1,3 +1,4 @@
+using System.Globalization;
 using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Insights;
 
@@ -21,6 +22,22 @@ public static class RequestValidator
 
         if (year is < 1900 or > 2200)
             errors[nameof(year)] = ["Year must be between 1900 and 2200."];
+
+        return errors;
+    }
+
+    public static IReadOnlyDictionary<string, string[]> ValidateMonth(string? month, out DateOnly? firstOfMonth)
+    {
+        var errors = new Dictionary<string, string[]>();
+        firstOfMonth = null;
+
+        if (string.IsNullOrEmpty(month))
+            return errors;
+
+        if (DateOnly.TryParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) && parsed.Year >= 1900)
+            firstOfMonth = parsed;
+        else
+            errors[nameof(month)] = ["Month must look like 2026-12."];
 
         return errors;
     }

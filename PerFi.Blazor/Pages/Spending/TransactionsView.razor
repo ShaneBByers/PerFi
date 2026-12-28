@@ -1,0 +1,301 @@
+@using System.Globalization
+@inject ITransactionsApiClient Transactions
+@inject ITransactionCategoriesApiClient Categories
+@inject IAccountsApiClient Accounts
+@inject IToastService Toasts
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (_failed)
+{
+    <section class="pf-card">
+        <div class="pf-row wrap">
+            <span class="down">Couldn’t load</span>
+            <button type="button" @onclick="LoadAsync">Retry</button>
+        </div>
+    </section>
+}
+else if (_transactions is null)
+{
+    <LoadingState IsVisible="true" />
+}
+else
+{
+    var filtered = Filtered();
+
+    <Card Title="Transactions">
+        <Side><button type="button" class="primary" @onclick="() => Start(null)">Add</button></Side>
+        <ChildContent>
+            <div class="pf-row wrap">
+                <span class="pf-row wrap">
+                    <select aria-label="Month" value="@(MonthFilter ?? string.Empty)" @onchange="args => Filter(month: args.Value?.ToString(), category: CategoryFilter)">
+                        <option value="">All months</option>
+                        @foreach (var month in Months())
+                        {
+                            <option value="@month.ToString("yyyy-MM", CultureInfo.InvariantCulture)">@month.ToString("MMM yyyy", CultureInfo.GetCultureInfo("en-US"))</option>
+                        }
+                    </select>
+                    <select aria-label="Category" value="@(CategoryFilter ?? string.Empty)" @onchange="args => Filter(month: MonthFilter, category: args.Value?.ToString())">
+                        <option value="">All categories</option>
+                        @foreach (var group in Groups())
+                        {
+                            <optgroup label="@group.Key.Name">
+                                <option value="@($"g{group.Key.Id}")">All @group.Key.Name</option>
+                                @foreach (var category in group)
+                                {
+                                    <option value="@category.Id">@category.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                </span>
+                <span class="num">@filtered.Count · @Fmt.Money(filtered.Sum(t => t.Amount))</span>
+            </div>
+
+            @if (_edit is { Id: null })
+            {
+                @Editor()
+            }
+
+            @if (filtered.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="pf-table">
+                        <tr><th>Date</th><th>Payee</th><th>Category</th><th class="hide-phone">Account</th><th class="num">Amount</th><th></th></tr>
+                        @foreach (var transaction in filtered.Take(_limit))
+                        {
+                            <tr @key="transaction.Id">
+                                <td>@Fmt.Date(transaction.Date)<div class="small muted">@transaction.Date.Year</div></td>
+                                <td class="left">@transaction.CounterpartyName
+                                    @if (transaction.Description is not null)
+                                    {
+                                        <div class="small muted">@transaction.Description</div>
+                                    }
+                                </td>
+                                <td>@transaction.Category.Name</td>
+                                <td class="hide-phone">@transaction.Account.Name</td>
+                                <td class="num @(transaction.Amount > 0 ? "up" : null)">@transaction.Amount.ToString("C", CultureInfo.GetCultureInfo("en-US"))</td>
+                                <td class="num">
+                                    <button type="button" class="small-button" @onclick="() => Start(transaction)">Edit</button>
+                                    <button type="button" class="small-button" @onclick="() => DeleteAsync(transaction)">Delete</button>
+                                </td>
+                            </tr>
+                            @if (_edit?.Id == transaction.Id)
+                            {
+                                <tr><td colspan="6">@Editor()</td></tr>
+                            }
+                        }
+                    </table>
+                </div>
+                @if (filtered.Count > _limit)
+                {
+                    <button type="button" @onclick="() => _limit += PageSize">Show more</button>
+                }
+            }
+        </ChildContent>
+    </Card>
+}
+
+@code {
+    private const int PageSize = 100;
+
+    private sealed class Draft
+    {
+        public int? Id { get; init; }
+        public DateOnly Date { get; set; }
+        public string Payee { get; set; } = string.Empty;
+        public string Amount { get; set; } = string.Empty;
+        public string Direction { get; set; } = "spent";
+        public int CategoryId { get; set; }
+        public int AccountId { get; set; }
+        public string Description { get; set; } = string.Empty;
+    }
+
+    private IReadOnlyList<TransactionResponse>? _transactions;
+    private IReadOnlyList<TransactionCategoryResponse> _categories = [];
+    private IReadOnlyList<AccountResponse> _accounts = [];
+    private Draft? _edit;
+    private bool _failed;
+    private bool _saving;
+    private int _limit = PageSize;
+
+    [SupplyParameterFromQuery(Name = "month")]
+    public string? MonthFilter { get; set; }
+
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? CategoryFilter { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _transactions = await Transactions.GetAllAsync();
+            _categories = await Categories.GetAllAsync();
+            _accounts = await Accounts.GetAllAsync();
+            _failed = false;
+        }
+        catch (HttpRequestException)
+        {
+            _failed = true;
+        }
+    }
+
+    private IEnumerable<IGrouping<TransactionCategoryGroupIdentityResponse, TransactionCategoryResponse>> Groups()
+        => _categories.GroupBy(c => c.Group);
+
+    private IEnumerable<DateOnly> Months()
+        => _transactions!.Select(t => new DateOnly(t.Date.Year, t.Date.Month, 1)).Distinct().OrderDescending();
+
+    private List<TransactionResponse> Filtered()
+        => [.. _transactions!
+            .Where(t => string.IsNullOrEmpty(MonthFilter) || t.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture) == MonthFilter)
+            .Where(t => CategoryFilter switch
+            {
+                null or "" => true,
+                ['g', .. var group] => t.Category.Group.Id.ToString(CultureInfo.InvariantCulture) == group,
+                var category => t.Category.Id.ToString(CultureInfo.InvariantCulture) == category
+            })
+            .OrderByDescending(t => t.Date)
+            .ThenByDescending(t => t.Id)];
+
+    private void Filter(string? month, string? category)
+    {
+        _limit = PageSize;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["month"] = string.IsNullOrEmpty(month) ? null : month,
+            ["category"] = string.IsNullOrEmpty(category) ? null : category
+        }), replace: true);
+    }
+
+    private void Start(TransactionResponse? transaction)
+    {
+        if (_categories.Count == 0 || _accounts.Count == 0)
+        {
+            Toasts.ShowWarning("Add a category and an account first.");
+            return;
+        }
+
+        var last = _transactions!.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id).FirstOrDefault();
+
+        _edit = transaction is null
+            ? new Draft
+            {
+                Date = DateOnly.FromDateTime(DateTime.Today),
+                CategoryId = _categories[0].Id,
+                AccountId = last?.Account.Id ?? _accounts[0].Id
+            }
+            : new Draft
+            {
+                Id = transaction.Id,
+                Date = transaction.Date,
+                Payee = transaction.CounterpartyName,
+                Amount = Fmt.Number(Math.Abs(transaction.Amount)),
+                Direction = transaction.Amount > 0 ? "received" : "spent",
+                CategoryId = transaction.Category.Id,
+                AccountId = transaction.Account.Id,
+                Description = transaction.Description ?? string.Empty
+            };
+    }
+
+    private RenderFragment Editor() => __builder =>
+    {
+        var draft = _edit!;
+        <div class="editor">
+            <label class="field"><span class="label">Date</span><input type="date" @bind="draft.Date" /></label>
+            <label class="field"><span class="label">Payee</span><input @bind="draft.Payee" @bind:event="oninput" /></label>
+            <div class="field"><span class="label">Amount</span>
+                <span class="inline">
+                    <Segmented Label="Direction" Options="@([("spent", "Spent"), ("received", "Received")])" Value="@draft.Direction" ValueChanged="value => draft.Direction = value" />
+                    <input inputmode="decimal" aria-label="Amount" @bind="draft.Amount" @bind:event="oninput" />
+                </span>
+            </div>
+            <label class="field"><span class="label">Category</span>
+                <select @bind="draft.CategoryId">
+                    @foreach (var group in Groups())
+                    {
+                        <optgroup label="@group.Key.Name">
+                            @foreach (var category in group)
+                            {
+                                <option value="@category.Id">@category.Name</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+            <label class="field"><span class="label">Account</span>
+                <select @bind="draft.AccountId">
+                    @foreach (var account in _accounts)
+                    {
+                        <option value="@account.Id">@account.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field"><span class="label">Description</span><input @bind="draft.Description" @bind:event="oninput" /></label>
+            <div class="pf-row">
+                <button type="button" @onclick="() => _edit = null">Cancel</button>
+                <button type="button" class="primary" @onclick="SaveAsync"
+                        disabled="@(_saving || string.IsNullOrWhiteSpace(draft.Payee) || !Fmt.TryReadAmount(draft.Amount, out var amount) || amount <= 0)">Save</button>
+            </div>
+        </div>
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_edit is not { } draft || !Fmt.TryReadAmount(draft.Amount, out var amount))
+            return;
+
+        var signed = draft.Direction == "received" ? Math.Abs(amount) : -Math.Abs(amount);
+        var description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description;
+        _saving = true;
+
+        try
+        {
+            var result = draft.Id is { } id
+                ? await Transactions.UpdateAsync(id, draft.Date, draft.Payee, signed, draft.CategoryId, draft.AccountId, description)
+                : await Transactions.CreateAsync(draft.Date, draft.Payee, signed, draft.CategoryId, draft.AccountId, description);
+
+            if (!result.IsSuccess)
+            {
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+                return;
+            }
+
+            _edit = null;
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t save.");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(TransactionResponse transaction)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {transaction.CounterpartyName} on {Fmt.FullDate(transaction.Date)}?"))
+            return;
+
+        try
+        {
+            var result = await Transactions.DeleteAsync(transaction.Id);
+            if (!result.IsSuccess)
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t delete.");
+        }
+    }
+}

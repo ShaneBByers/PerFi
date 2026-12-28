@@ -1,0 +1,50 @@
+@page "/spending/{Tab?}"
+@attribute [Authorize]
+@using System.Globalization
+
+<PageTitle>Spending</PageTitle>
+
+<div class="pf-head">
+    <h1>Spending</h1>
+    @if (Current == "summary" && _months.Count > 0)
+    {
+        <Stepper Label="Month" Options="@([.. _months.Select(m => (Key(m), m.ToString("MMM yyyy", CultureInfo.GetCultureInfo("en-US"))))])"
+                 Value="@(_month ?? Key(_months[0]))" ValueChanged="month => _month = month" />
+    }
+</div>
+
+<Tabs Base="spending" Current="@Current"
+      Items="@([new("summary", "Summary"), new("transactions", "Transactions"), new("cards", "Cards", true)])" />
+
+@switch (Current)
+{
+    case "transactions":
+        <Card Title="Bank connections" Planned="true" />
+        <TransactionsView />
+        break;
+    case "cards":
+        <Card Title="Cards" Planned="true" />
+        break;
+    default:
+        <SpendingSummaryView Month="@_month" Loaded="OnLoaded" />
+        break;
+}
+
+@code {
+    private IReadOnlyList<DateOnly> _months = [];
+    private string? _month;
+
+    [Parameter]
+    public string? Tab { get; set; }
+
+    private string Current => Tab is "transactions" or "cards" ? Tab : "summary";
+
+    private static string Key(DateOnly month) => month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    private void OnLoaded(SpendingSummary data)
+    {
+        _months = data.Months;
+        _month ??= data.Month is { } month ? Key(month) : null;
+        StateHasChanged();
+    }
+}
