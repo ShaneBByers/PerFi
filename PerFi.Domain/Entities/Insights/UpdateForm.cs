@@ -1,5 +1,12 @@
 namespace PerFi.Domain.Entities.Insights;
 
+// Where a new update's contributions are filled in from.
+public enum DraftSource
+{
+    LastEntry,
+    Plan
+}
+
 public sealed record UpdateForm(
     DateOnly Date,
     DateOnly? PreviousDate,

@@ -1,9 +1,23 @@
 using PerFi.Domain.Entities;
+using PerFi.Domain.Entities.Insights;
 
 namespace PerFi.API.Validation;
 
 public static class RequestValidator
 {
+    public static IReadOnlyDictionary<string, string[]> ValidateDraftSource(string? source, out DraftSource draftSource)
+    {
+        var errors = new Dictionary<string, string[]>();
+        draftSource = DraftSource.LastEntry;
+
+        if (string.Equals(source, "plan", StringComparison.OrdinalIgnoreCase))
+            draftSource = DraftSource.Plan;
+        else if (!string.IsNullOrEmpty(source) && !string.Equals(source, "last", StringComparison.OrdinalIgnoreCase))
+            errors[nameof(source)] = ["Source must be 'last' or 'plan'."];
+
+        return errors;
+    }
+
     public static IReadOnlyDictionary<string, string[]> ValidateCreateAccountRequest(string? accountName, int institutionId, int accountTypeId, decimal expectedAnnualGrowthPercentage)
     {
         return ValidateAccountFields(accountName, institutionId, accountTypeId, expectedAnnualGrowthPercentage);

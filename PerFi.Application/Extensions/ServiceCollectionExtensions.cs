@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using PerFi.Application.Interfaces;
 using PerFi.Application.Services;
+using PerFi.Application.Services.Insights;
 
 namespace PerFi.Application.Extensions;
 
@@ -24,6 +25,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserConfigurationService, UserConfigurationService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<INetWorthProjectionService, NetWorthProjectionService>();
+        services.AddScoped<FinanceDataLoader>();
+        services.AddScoped<IUpdateFormService, UpdateFormService>();
 
         return services;
     }

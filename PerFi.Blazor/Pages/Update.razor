@@ -1,0 +1,390 @@
+@page "/update"
+@attribute [Authorize]
+@using System.Globalization
+@using System.Text.Json
+@inject InsightsApiClient Insights
+@inject ISnapshotsApiClient Snapshots
+@inject IContributionsApiClient Contributions
+@inject IToastService Toasts
+@inject NavigationManager Navigation
+
+<PageTitle>Update</PageTitle>
+
+<div class="pf-head">
+    <h1>Update</h1>
+    <input type="date" aria-label="Update date" value="@_date" disabled="@(_entrySaved || _saving)" @onchange="ChangeDateAsync" />
+</div>
+
+@if (_failed)
+{
+    <section class="pf-card">
+        <div class="pf-row wrap">
+            <span class="down">Couldn’t load</span>
+            <button type="button" @onclick="() => LoadAsync(_date)">Retry</button>
+        </div>
+    </section>
+}
+else if (_form is null)
+{
+    <LoadingState IsVisible="true" />
+}
+else if (!Accounts.Any())
+{
+    <Card Title="No accounts">
+        <a href="settings/accounts">Add accounts</a>
+    </Card>
+}
+else
+{
+    <div class="update-grid">
+        <Card Title="Balances">
+            <div class="entry entry-head">
+                <span class="label">Account</span>
+                <span class="label num">@(_form.PreviousDate is { } previousDate ? Fmt.Date(previousDate) : "Previous")</span>
+                <span class="label">New (↵ = same)</span>
+                <span class="label num">Change</span>
+            </div>
+            @foreach (var institution in _form.Institutions)
+            {
+                <div class="inst"><span>@institution.Name</span></div>
+                @foreach (var account in institution.Accounts)
+                {
+                    var entered = Entered(account);
+                    var moved = entered is not null && account.Previous is not null ? entered - account.Previous : null;
+                    var unreadable = Unreadable(account);
+                    var unusual = moved is not null && Math.Abs(moved.Value) > 5000 && Math.Abs(moved.Value) > Math.Abs(account.Previous!.Value) * 0.15m;
+
+                    <div class="entry" @key="account.AccountId">
+                        <span>@account.Name @if (account.IsDebt) { <span class="small muted">owed</span> }</span>
+                        <span class="num muted">@Fmt.Money(account.IsDebt ? -account.Previous : account.Previous)</span>
+                        <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-balance data-previous="@Previous(account)"
+                               aria-label="@account.Name" class="@(unreadable || unusual ? "flag" : null)" readonly="@_entrySaved"
+                               value="@_balances.GetValueOrDefault(account.AccountId)" @oninput="args => _balances[account.AccountId] = args.Value?.ToString() ?? string.Empty" />
+                        <span class="num delta @(unreadable ? "warn" : Fmt.Tone(moved ?? 0))">@(unreadable ? "Check" : moved is null ? "" : Fmt.Delta(moved.Value))</span>
+                    </div>
+                }
+            }
+        </Card>
+
+        <div class="stack">
+            <Card Title="Contributions">
+                <Side><b>@Fmt.Money(RowTotal(hysa: false))</b></Side>
+                <ChildContent>
+                    <Segmented Label="Fill from" Value="@_source" ValueChanged="ChangeSourceAsync"
+                               Options="@([("last", _form.PreviousDate is { } last ? $"Copy {Fmt.Date(last)}" : "Copy last"), ("plan", "From plan")])" />
+                    @foreach (var row in _rows.Where(r => r.Kind != AccountKind.Hysa))
+                    {
+                        @ContributionRow(row)
+                    }
+                    @if (_rows.Any(r => r.Kind == AccountKind.Hysa))
+                    {
+                        <details class="quiet">
+                            <summary>HYSA @Fmt.Money(RowTotal(hysa: true))</summary>
+                            @foreach (var row in _rows.Where(r => r.Kind == AccountKind.Hysa))
+                            {
+                                @ContributionRow(row)
+                            }
+                        </details>
+                    }
+                    @if (_form.Recorded.Count > 0)
+                    {
+                        <details class="quiet">
+                            <summary>Already recorded (@_form.Recorded.Count)</summary>
+                            @foreach (var entry in _form.Recorded)
+                            {
+                                <Line Label="@($"{Fmt.Date(entry.Date)} · {entry.AccountName} · {Labels.Contributor(entry.Contributor)}")" Value="@Fmt.Money(entry.Amount)" />
+                            }
+                        </details>
+                    }
+                    @if (_adding is null)
+                    {
+                        <button type="button" @onclick="StartAdding" disabled="@_saving">Add contribution</button>
+                    }
+                    else
+                    {
+                        <div class="editor">
+                            <label class="field"><span class="label">Account</span>
+                                <select @bind="_adding.AccountId">
+                                    @foreach (var account in Accounts)
+                                    {
+                                        <option value="@account.AccountId">@account.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field"><span class="label">By</span>
+                                <select @bind="_adding.Contributor">
+                                    @foreach (var contributor in Enum.GetValues<ContributionContributorType>())
+                                    {
+                                        <option value="@contributor">@Labels.Contributor(contributor)</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field"><span class="label">Amount</span><input inputmode="decimal" @bind="_adding.Amount" @bind:event="oninput" /></label>
+                            <label class="field"><span class="label">Date</span><input type="date" @bind="_adding.Date" /></label>
+                            <div class="pf-row">
+                                <button type="button" @onclick="() => _adding = null">Cancel</button>
+                                <button type="button" class="primary" @onclick="AddRow" disabled="@(!Fmt.TryReadAmount(_adding.Amount, out var added) || added == 0)">Add</button>
+                            </div>
+                        </div>
+                    }
+                </ChildContent>
+            </Card>
+            <Card Title="Paycheck" Planned="true" />
+        </div>
+    </div>
+
+    var waiting = Accounts.Count(a => Entered(a) is null);
+    var badRows = _rows.Count(r => r.On && !r.Saved && !Fmt.TryReadAmount(r.Amount, out _));
+    var totals = Totals();
+
+    <div class="savebar">
+        <div class="stats">
+            <Stat Label="Net worth" Value="@(waiting == 0 ? Fmt.Money(totals.NetWorth) : Fmt.None)" />
+            <Stat Label="Change" Value="@(waiting == 0 ? Fmt.Delta(totals.Change) : Fmt.None)" Tone="@(waiting == 0 ? Fmt.Tone(totals.Change) : "muted")" />
+            <Stat Label="You" Value="@Fmt.Delta(totals.You)" />
+            <Stat Label="Employer" Value="@Fmt.Delta(totals.Employer)" />
+            <Stat Label="Market" Value="@Fmt.Delta(totals.Market)" Tone="@Fmt.Tone(totals.Market)" />
+        </div>
+        <div class="save-side">
+            <span class="small warn">@(waiting > 0 ? $"{waiting} left" : badRows > 0 ? "Check amounts" : "Ready")</span>
+            <button type="button" id="save-update" class="primary" disabled="@(_saving || waiting > 0 || badRows > 0)" @onclick="SaveAsync">
+                @(_entrySaved ? "Save the rest" : _form.ExistingEntryId is null ? "Save" : "Replace") <span class="small">⌘↵</span>
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed class Row
+    {
+        public required int AccountId { get; init; }
+        public required string Name { get; init; }
+        public required AccountKind Kind { get; init; }
+        public required ContributionContributorType Contributor { get; init; }
+        public required DateOnly Date { get; init; }
+        public required string Amount { get; set; }
+        public decimal? PlanAmount { get; init; }
+        public bool On { get; set; } = true;
+        public bool Saved { get; set; }
+    }
+
+    private sealed class NewRow
+    {
+        public int AccountId { get; set; }
+        public ContributionContributorType Contributor { get; set; }
+        public string Amount { get; set; } = string.Empty;
+        public DateOnly Date { get; set; }
+    }
+
+    private sealed record LiveTotals(decimal NetWorth, decimal Change, decimal You, decimal Employer, decimal? Market);
+
+    private UpdateForm? _form;
+    private string _date = string.Empty;
+    private string _source = "last";
+    private readonly Dictionary<int, string> _balances = [];
+    private List<Row> _rows = [];
+    private NewRow? _adding;
+    private bool _failed;
+    private bool _saving;
+    private bool _entrySaved;
+    private int _version;
+
+    private IEnumerable<UpdateAccount> Accounts => _form?.Institutions.SelectMany(i => i.Accounts) ?? [];
+
+    protected override Task OnInitializedAsync() => LoadAsync(null);
+
+    private async Task LoadAsync(string? date)
+    {
+        var version = ++_version;
+        var path = $"api/update/form?source={_source}" + (string.IsNullOrEmpty(date) ? string.Empty : $"&date={date}");
+
+        try
+        {
+            var form = await Insights.GetAsync<UpdateForm>(path);
+            if (version != _version)
+                return;
+
+            _form = form;
+            _failed = false;
+            _date = form.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            _rows = [.. form.Draft.Select(d => new Row
+            {
+                AccountId = d.AccountId,
+                Name = d.AccountName,
+                Kind = d.Kind,
+                Contributor = d.Contributor,
+                Date = d.Date,
+                Amount = Fmt.Number(d.Amount),
+                PlanAmount = d.PlanAmount
+            })];
+            _adding = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            if (version == _version)
+                _failed = true;
+        }
+    }
+
+    private Task ChangeDateAsync(ChangeEventArgs args)
+    {
+        _date = args.Value?.ToString() ?? _date;
+        return LoadAsync(_date);
+    }
+
+    private Task ChangeSourceAsync(string source)
+    {
+        if (_entrySaved || _saving)
+            return Task.CompletedTask;
+
+        _source = source;
+        return LoadAsync(_date);
+    }
+
+    // Debts are typed as what is owed; a typed negative is a credit.
+    private decimal? Entered(UpdateAccount account)
+        => Fmt.TryReadAmount(_balances.GetValueOrDefault(account.AccountId), out var number)
+            ? account.IsDebt ? -number : number
+            : null;
+
+    private bool Unreadable(UpdateAccount account)
+        => !string.IsNullOrWhiteSpace(_balances.GetValueOrDefault(account.AccountId)) && Entered(account) is null;
+
+    private static string? Previous(UpdateAccount account)
+        => account.Previous is { } previous ? Fmt.Number(account.IsDebt ? -previous : previous) : null;
+
+    private decimal RowTotal(bool hysa)
+        => _rows.Where(r => r.On && (r.Kind == AccountKind.Hysa) == hysa)
+            .Sum(r => Fmt.TryReadAmount(r.Amount, out var amount) ? amount : 0);
+
+    // A preview while typing. The saved figures come from the API.
+    private LiveTotals Totals()
+    {
+        var accounts = Accounts.ToDictionary(a => a.AccountId);
+        var contributions = _form!.Recorded.Select(r => (r.AccountId, r.Contributor, r.Amount))
+            .Concat(_rows.Where(r => r.On).Select(r => (r.AccountId, r.Contributor, Amount: Fmt.TryReadAmount(r.Amount, out var amount) ? amount : 0)))
+            .Where(c => accounts.TryGetValue(c.AccountId, out var account) && account.IsInvested)
+            .ToList();
+
+        var netWorth = accounts.Values.Sum(a => Entered(a) ?? 0);
+        var compared = accounts.Values.Where(a => a.IsInvested && a.Previous is not null).ToList();
+        decimal? market = compared.Any(a => Entered(a) is null)
+            ? null
+            : compared.Sum(a => Entered(a)!.Value - a.Previous!.Value)
+                - contributions.Where(c => accounts[c.AccountId].Previous is not null).Sum(c => c.Amount);
+
+        return new LiveTotals(
+            netWorth,
+            netWorth - accounts.Values.Sum(a => a.Previous ?? 0),
+            contributions.Where(c => c.Contributor == ContributionContributorType.Self).Sum(c => c.Amount),
+            contributions.Where(c => c.Contributor == ContributionContributorType.Employer).Sum(c => c.Amount),
+            market);
+    }
+
+    private void StartAdding() => _adding = new NewRow { AccountId = Accounts.First().AccountId, Date = _form!.Date };
+
+    private void AddRow()
+    {
+        var account = Accounts.First(a => a.AccountId == _adding!.AccountId);
+        _rows.Add(new Row
+        {
+            AccountId = account.AccountId,
+            Name = account.Name,
+            Kind = account.Kind,
+            Contributor = _adding!.Contributor,
+            Date = _adding.Date,
+            Amount = _adding.Amount
+        });
+        _adding = null;
+    }
+
+    private RenderFragment ContributionRow(Row row) => __builder =>
+    {
+        var several = _rows.Select(r => r.Date).Distinct().Count() > 1;
+        var label = $"{row.Name}{(row.Contributor == ContributionContributorType.Self ? "" : $" {Labels.Contributor(row.Contributor)}")}";
+
+        <div class="contrib" @key="row">
+            <input type="checkbox" tabindex="-1" aria-label="Include @label" checked="@row.On" disabled="@row.Saved" @onchange="args => row.On = args.Value is true" />
+            <span>
+                @label
+                @if (several)
+                {
+                    <span class="small muted">@Fmt.Date(row.Date)</span>
+                }
+                @if (row.Saved)
+                {
+                    <span class="pf-badge">Saved</span>
+                }
+                else if (row.PlanAmount is { } plan && Fmt.TryReadAmount(row.Amount, out var amount) && Math.Abs(plan - amount) >= 1)
+                {
+                    <span class="pf-badge plan">Plan @Fmt.Money(plan)</span>
+                }
+            </span>
+            <input inputmode="decimal" aria-label="@label contribution" readonly="@row.Saved" value="@row.Amount" @oninput="args => row.Amount = args.Value?.ToString() ?? string.Empty" />
+        </div>
+    };
+
+    // The entry and each contribution are separate requests, so a retry only sends what is still missing.
+    private async Task SaveAsync()
+    {
+        if (_form is null || _saving)
+            return;
+
+        _saving = true;
+
+        try
+        {
+            if (!_entrySaved)
+            {
+                var balances = Accounts.ToDictionary(a => a.AccountId, a => Entered(a)!.Value);
+                var result = _form.ExistingEntryId is { } id
+                    ? await Snapshots.UpdateAsync(id, _form.Date, balances)
+                    : await Snapshots.CreateAsync(_form.Date, balances);
+
+                if (!result.IsSuccess)
+                {
+                    Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+                    return;
+                }
+
+                _entrySaved = true;
+            }
+
+            foreach (var row in _rows.Where(r => r.On && !r.Saved).ToList())
+            {
+                if (!Fmt.TryReadAmount(row.Amount, out var amount) || amount == 0)
+                    continue;
+
+                var result = await Contributions.CreateAsync(row.Date, amount, row.Contributor, row.AccountId);
+                if (!result.IsSuccess)
+                {
+                    ReportPartial(result.ErrorMessage);
+                    return;
+                }
+
+                row.Saved = true;
+            }
+
+            Toasts.ShowSuccess("Saved");
+            Navigation.NavigateTo(string.Empty);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            if (_entrySaved)
+                ReportPartial(ex.Message);
+            else
+                Toasts.ShowError("Nothing was saved.");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void ReportPartial(string? error)
+    {
+        var saved = _rows.Count(r => r.Saved);
+        var left = _rows.Count(r => r.On && !r.Saved);
+        Toasts.ShowError($"Entry saved. Contributions: {saved} saved, {left} left. {error}");
+    }
+}
