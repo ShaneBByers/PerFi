@@ -172,7 +172,7 @@ internal static class ProgressCalculator
                 DateOnly? paidOff = now <= 0 && lastOwing >= 0 ? ledger.Dates[lastOwing + 1] : null;
                 // A straight line is wrong for a mortgage, so only other loans get an estimate.
                 var estimate = account.Kind == AccountKind.Loan ? PayoffEstimate(ledger, account.Id) : null;
-                var pace = ledger.Pace(i => ledger.Balance(i, account.Id));
+                var pace = LoanPace(ledger, account.Id);
 
                 return new LoanSummary(
                     account.Id,
@@ -203,6 +203,13 @@ internal static class ProgressCalculator
     private static DateOnly? PayoffEstimate(Ledger ledger, int accountId)
     {
         var owed = -ledger.Balance(ledger.Last, accountId);
-        return owed > 0 ? ledger.DateToReach(owed, ledger.Pace(i => ledger.Balance(i, accountId))) : null;
+        return owed > 0 ? ledger.DateToReach(owed, LoanPace(ledger, accountId)) : null;
+    }
+
+    // Measured from the loan's first entry, so taking it out does not count as recent change.
+    private static decimal LoanPace(Ledger ledger, int accountId)
+    {
+        var from = Enumerable.Range(0, ledger.Count).FirstOrDefault(i => ledger.IsTracked(i, accountId));
+        return ledger.Pace(i => ledger.Balance(i, accountId), from);
     }
 }

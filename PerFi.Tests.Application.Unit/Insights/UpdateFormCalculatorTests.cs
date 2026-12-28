@@ -75,6 +75,8 @@ public class UpdateFormCalculatorTests
         Assert.Equal(2, form.ExistingEntryId);
         Assert.Equal(Day("2026-01-09"), form.PreviousDate);
         Assert.Empty(form.Draft);
+        var loan = form.Institutions.SelectMany(i => i.Accounts).Single(a => a.AccountId == Loan);
+        Assert.Equal((-500m, -400m), (loan.Previous, loan.Saved));
     }
 
     [Fact]

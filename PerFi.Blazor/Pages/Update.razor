@@ -41,7 +41,7 @@ else
             <div class="entry entry-head">
                 <span class="label">Account</span>
                 <span class="label num">@(_form.PreviousDate is { } previousDate ? Fmt.Date(previousDate) : "Previous")</span>
-                <span class="label">New (↵ = same)</span>
+                <span class="label">@(_form.ExistingEntryId is null ? "New (↵ = same)" : "New (↵ = saved)")</span>
                 <span class="label num">Change</span>
             </div>
             @foreach (var institution in _form.Institutions)
@@ -57,7 +57,8 @@ else
                     <div class="entry" @key="account.AccountId">
                         <span>@account.Name @if (account.IsDebt) { <span class="small muted">owed</span> }</span>
                         <span class="num muted">@Fmt.Money(account.IsDebt ? -account.Previous : account.Previous)</span>
-                        <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-balance data-previous="@Previous(account)"
+                        <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-balance data-previous="@Fill(account.Saved ?? account.Previous, account)"
+                               placeholder="@Fill(account.Saved, account)"
                                aria-label="@account.Name" class="@(unreadable || unusual ? "flag" : null)" readonly="@_entrySaved"
                                value="@_balances.GetValueOrDefault(account.AccountId)" @oninput="args => _balances[account.AccountId] = args.Value?.ToString() ?? string.Empty" />
                         <span class="num delta @(unreadable ? "warn" : Fmt.Tone(moved ?? 0))">@(unreadable ? "Check" : moved is null ? "" : Fmt.Delta(moved.Value))</span>
@@ -147,7 +148,7 @@ else
         </div>
         <div class="save-side">
             <span class="small warn">@(waiting > 0 ? $"{waiting} left" : badRows > 0 ? "Check amounts" : "Ready")</span>
-            <button type="button" id="save-update" class="primary" disabled="@(_saving || waiting > 0 || badRows > 0)" @onclick="SaveAsync">
+            <button type="button" id="save-update" class="primary" disabled="@(_saving || _loading || waiting > 0 || badRows > 0)" @onclick="SaveAsync">
                 @(_entrySaved ? "Save the rest" : _form.ExistingEntryId is null ? "Save" : "Replace") <span class="small">⌘↵</span>
             </button>
         </div>
@@ -186,7 +187,10 @@ else
     private NewRow? _adding;
     private bool _failed;
     private bool _saving;
+    private bool _loading;
     private bool _entrySaved;
+    // Set once anything has been sent: a lost or late reply may hide something the server did save.
+    private bool _attempted;
     private int _version;
 
     private IEnumerable<UpdateAccount> Accounts => _form?.Institutions.SelectMany(i => i.Accounts) ?? [];
@@ -196,16 +200,17 @@ else
     private async Task LoadAsync(string? date)
     {
         var version = ++_version;
-        var path = $"api/update/form?source={_source}" + (string.IsNullOrEmpty(date) ? string.Empty : $"&date={date}");
+        _loading = true;
 
         try
         {
-            var form = await Insights.GetAsync<UpdateForm>(path);
+            var form = await Insights.GetAsync<UpdateForm>(FormPath(date));
             if (version != _version)
                 return;
 
             _form = form;
             _failed = false;
+            _attempted = false;
             _date = form.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             _rows = [.. form.Draft.Select(d => new Row
             {
@@ -215,7 +220,9 @@ else
                 Contributor = d.Contributor,
                 Date = d.Date,
                 Amount = Fmt.Number(d.Amount),
-                PlanAmount = d.PlanAmount
+                PlanAmount = d.PlanAmount,
+                // Replacing a saved entry adds nothing unless asked to.
+                On = form.ExistingEntryId is null
             })];
             _adding = null;
         }
@@ -223,6 +230,38 @@ else
         {
             if (version == _version)
                 _failed = true;
+        }
+        finally
+        {
+            if (version == _version)
+                _loading = false;
+        }
+    }
+
+    private string FormPath(string? date)
+        => $"api/update/form?source={_source}" + (string.IsNullOrEmpty(date) ? string.Empty : $"&date={date}");
+
+    // Before sending again, picks up whatever an earlier attempt saved without the reply arriving.
+    private async Task ReconcileAsync()
+    {
+        var latest = await Insights.GetAsync<UpdateForm>(FormPath(_date));
+
+        if (!_entrySaved && latest.ExistingEntryId is { } entryId)
+            _form = _form! with { ExistingEntryId = entryId };
+
+        var unclaimed = latest.Recorded.Where(r => _form!.Recorded.All(known => known.Id != r.Id)).ToList();
+
+        foreach (var row in _rows.Where(r => r.On).OrderByDescending(r => r.Saved))
+        {
+            if (!Fmt.TryReadAmount(row.Amount, out var amount))
+                continue;
+
+            var match = unclaimed.FirstOrDefault(r => r.AccountId == row.AccountId && r.Contributor == row.Contributor && r.Date == row.Date && r.Amount == amount);
+            if (match is null)
+                continue;
+
+            unclaimed.Remove(match);
+            row.Saved = true;
         }
     }
 
@@ -250,8 +289,8 @@ else
     private bool Unreadable(UpdateAccount account)
         => !string.IsNullOrWhiteSpace(_balances.GetValueOrDefault(account.AccountId)) && Entered(account) is null;
 
-    private static string? Previous(UpdateAccount account)
-        => account.Previous is { } previous ? Fmt.Number(account.IsDebt ? -previous : previous) : null;
+    private static string? Fill(decimal? balance, UpdateAccount account)
+        => balance is { } value ? Fmt.Number(account.IsDebt ? -value : value) : null;
 
     private decimal RowTotal(bool hysa)
         => _rows.Where(r => r.On && (r.Kind == AccountKind.Hysa) == hysa)
@@ -327,13 +366,18 @@ else
     // The entry and each contribution are separate requests, so a retry only sends what is still missing.
     private async Task SaveAsync()
     {
-        if (_form is null || _saving)
+        if (_form is null || _saving || _loading)
             return;
 
         _saving = true;
 
         try
         {
+            if (_attempted)
+                await ReconcileAsync();
+
+            _attempted = true;
+
             if (!_entrySaved)
             {
                 var balances = Accounts.ToDictionary(a => a.AccountId, a => Entered(a)!.Value);
@@ -368,12 +412,12 @@ else
             Toasts.ShowSuccess("Saved");
             Navigation.NavigateTo(string.Empty);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
             if (_entrySaved)
                 ReportPartial(ex.Message);
             else
-                Toasts.ShowError("Nothing was saved.");
+                Toasts.ShowError("Couldn’t confirm the save. Saving again is safe.");
         }
         finally
         {

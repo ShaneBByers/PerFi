@@ -105,7 +105,7 @@ public sealed record UpdateForm(
 
 public sealed record UpdateInstitution(string Name, IReadOnlyList<UpdateAccount> Accounts);
 
-public sealed record UpdateAccount(int AccountId, string Name, AccountKind Kind, bool IsDebt, bool IsInvested, decimal? Previous);
+public sealed record UpdateAccount(int AccountId, string Name, AccountKind Kind, bool IsDebt, bool IsInvested, decimal? Previous, decimal? Saved);
 
 public sealed record DraftContribution(
     int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, DateOnly Date, decimal Amount, decimal? PlanAmount);

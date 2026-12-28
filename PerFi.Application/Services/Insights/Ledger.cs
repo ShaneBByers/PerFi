@@ -214,9 +214,9 @@ internal sealed class Ledger
     }
 
     // Average change per entry over the recent entries, used for every estimate.
-    public decimal Pace(Func<int, decimal> value)
+    public decimal Pace(Func<int, decimal> value, int from = 0)
     {
-        var entries = Math.Min(PaceEntries, Last);
+        var entries = Math.Min(PaceEntries, Last - from);
         return entries > 0 ? (value(Last) - value(Last - entries)) / entries : 0m;
     }
 

@@ -123,6 +123,7 @@ internal static class SavingsCalculator
 
         // Recorded through the latest entry or contribution of the year.
         var cutoff = dates.Where(d => d.Year == year).DefaultIfEmpty(yearStart.AddDays(-1)).Max();
+        var lastEntry = data.Snapshots.Select(s => s.Date).Where(d => d.Year == year).DefaultIfEmpty(yearStart.AddDays(-1)).Max();
 
         var recorded = data.Contributions
             .Where(c => c.Date.Year == year && accounts.ContainsKey(c.AccountId))
@@ -132,8 +133,9 @@ internal static class SavingsCalculator
         var configuration = data.Configuration;
         List<DateOnly> payDates = configuration is null ? [] : [.. PaySchedule.PayDates(configuration, yearStart, yearEnd)];
         var tracked = payDates.Where(d => d >= trackingStart).ToList();
-        // Past years are only what was recorded.
-        var remaining = year >= data.Today.Year ? tracked.Where(d => d > cutoff).ToList() : [];
+        // Past years are only what was recorded. Paydays after the last entry are still to come,
+        // even when something else has been recorded since.
+        var remaining = year >= data.Today.Year ? tracked.Where(d => d > lastEntry).ToList() : [];
 
         var expected = new List<Item>();
         if (configuration is not null)
@@ -144,14 +146,15 @@ internal static class SavingsCalculator
                 .Select(g => (g.Key, Rows: (IReadOnlyList<AccountContributionPlan>)[.. g]))
                 .ToList();
 
-            foreach (var date in remaining)
+            foreach (var (key, rows) in plans)
             {
-                foreach (var (key, rows) in plans)
-                {
-                    var amount = Math.Round(PaySchedule.PlanAmount(rows, data.Salaries, configuration, date), 2);
-                    if (amount > 0)
-                        expected.Add(new Item(date, amount, key.ContributorType, accounts[key.AccountId]));
-                }
+                // Whatever is already recorded covers the earliest paydays.
+                var done = recorded.Count(r => r.Date > lastEntry && r.Account.Id == key.AccountId && r.Contributor == key.ContributorType);
+
+                expected.AddRange(remaining
+                    .Select(date => new Item(date, Math.Round(PaySchedule.PlanAmount(rows, data.Salaries, configuration, date), 2), key.ContributorType, accounts[key.AccountId]))
+                    .Where(item => item.Amount > 0)
+                    .Skip(done));
             }
         }
 
@@ -164,7 +167,7 @@ internal static class SavingsCalculator
         }
 
         var soFarGross = Gross(tracked.Where(d => d <= cutoff));
-        var fullGross = remaining.Count > 0 ? Gross(tracked.Where(d => d <= cutoff).Concat(remaining)) : soFarGross;
+        var fullGross = remaining.Count > 0 ? Gross(tracked.Where(d => d <= cutoff || d > lastEntry)) : soFarGross;
 
         return new Year(
             recorded,

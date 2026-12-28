@@ -37,6 +37,21 @@ public class ProgressCalculatorTests
     }
 
     [Fact]
+    public void Debt_PaceForANewLoanStartsAtItsFirstEntry()
+    {
+        var data = new Sample { Today = Day("2026-03-01") }.Account(Retirement, "401k").Account(Loan, "Car Loan")
+            .Entry("2026-01-09", (Retirement, 1))
+            .Entry("2026-01-23", (Retirement, 1))
+            .Entry("2026-02-06", (Retirement, 1), (Loan, -10_000))
+            .Entry("2026-02-20", (Retirement, 1), (Loan, -9000))
+            .Build();
+
+        var loan = Assert.Single(ProgressCalculator.Debt(data).Loans);
+
+        Assert.NotNull(loan.Estimate);
+    }
+
+    [Fact]
     public void Upcoming_ListsPlanChangesAndAges_NoMortgagePayoff()
     {
         var upcoming = ProgressCalculator.Upcoming(Data());

@@ -51,6 +51,21 @@ public class SavingsCalculatorTests
     }
 
     [Fact]
+    public void FullYear_KeepsPaydaysSinceTheLastEntry_WithoutCountingThemTwice()
+    {
+        var sample = Basic();
+        sample.Today = Day("2026-02-22");
+
+        // Recorded for the 2026-02-20 payday before its entry, plus a one-off the day after.
+        var year = SavingsCalculator.Contributions(
+            sample.Contribution("2026-02-20", Retirement, 500).Contribution("2026-02-21", Hsa, 100).Build(), 2026);
+
+        Assert.Equal(1000 + 23 * 500 + 100, year.FullYear.You);
+        Assert.Equal(250 + 23 * 250, year.FullYear.Employer);
+        Assert.Equal(25 * 5000, year.FullYear.Gross);
+    }
+
+    [Fact]
     public void Limits_ReportWhatIsLeftAtThisPace()
     {
         var limit = SavingsCalculator.Contributions(Basic().Build(), 2026).Limits.Single(l => l.Kind == AccountKind.Plan401k);

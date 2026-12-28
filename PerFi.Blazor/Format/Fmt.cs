@@ -54,7 +54,7 @@ public static class Fmt
 
     public static string MonthName(DateOnly date) => date.ToString("MMM", Culture);
 
-    public static string Number(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    public static string Number(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
     // Reads what a person types, such as "$1,200.50". Returns false for blank or unreadable text.
     public static bool TryReadAmount(string? text, out decimal amount)
