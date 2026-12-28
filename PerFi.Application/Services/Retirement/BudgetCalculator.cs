@@ -49,7 +49,8 @@ internal static class BudgetCalculator
         return Math.Clamp(months, 0, 12);
     }
 
-    public static RetirementBudget Build(FinanceData data, int retirementAge, PotAmounts? atRetirement, IReadOnlyList<string> untaxed)
+    public static RetirementBudget Build(
+        FinanceData data, int retirementAge, EnginePlan? plan, Pots? atRetirement, IReadOnlyList<string> untaxed)
     {
         var lines = Lines(data);
         var retired = SpendingByAge(data)(retirementAge);
@@ -67,12 +68,16 @@ internal static class BudgetCalculator
             .ToList();
 
         RetirementIncome? income = null;
-        if (atRetirement is not null)
+        if (plan is not null && atRetirement is not null)
         {
-            var gross = atRetirement.Total * data.Assumptions.WithdrawalRatePercentage / 100;
-            var tax = RetirementEngine.TaxOn(gross, atRetirement);
-            var after = gross - tax;
-            income = new RetirementIncome(gross, tax, after, after - retired, after > 0 ? retired / after * 100 : null, untaxed);
+            var gross = RetirementCalculator.Money(atRetirement.Total) * data.Assumptions.WithdrawalRatePercentage / 100;
+            var year = RetirementEngine.FirstYear(plan, atRetirement, 0, (double)gross);
+            var tax = RetirementCalculator.Money(year.Tax);
+            var penalty = RetirementCalculator.Money(year.Penalty);
+            var benefit = retirementAge >= data.Assumptions.SocialSecurityStartAge ? data.Assumptions.SocialSecurityAnnualAmount : 0;
+            var after = gross + benefit - tax - penalty;
+            income = new RetirementIncome(
+                gross, benefit, tax, penalty, after, after - retired, after > 0 ? retired / after * 100 : null, untaxed);
         }
 
         return new RetirementBudget(

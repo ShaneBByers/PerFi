@@ -21,9 +21,12 @@ internal sealed class Sample
 
     public static DateOnly Day(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd");
 
-    public Sample Account(int id, AccountKind kind, string? name = null, string? closed = null, TaxTreatment? tax = null)
+    public Sample Account(int id, AccountKind kind, string? name = null, string? closed = null, TaxTreatment? tax = null, decimal? stocks = null)
     {
-        _accounts.Add(new Account(id, name ?? $"{kind} {id}", kind) { ClosedDate = closed is null ? null : Day(closed), TaxTreatment = tax });
+        _accounts.Add(new Account(id, name ?? $"{kind} {id}", kind)
+        {
+            ClosedDate = closed is null ? null : Day(closed), TaxTreatment = tax, StockPercentage = stocks
+        });
         return this;
     }
 

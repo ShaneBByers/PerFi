@@ -70,6 +70,22 @@ public class RetirementCalculatorTests
     }
 
     [Fact]
+    public void Budget_CountsSocialSecurityThatHasStartedByRetirement()
+    {
+        var data = Basic().Build();
+        data = data with
+        {
+            Configuration = new UserConfiguration(new DateOnly(1996, 5, 14), PayCycleType.BiWeekly, new DateOnly(2026, 1, 9), 3m, 3m, 65),
+            Assumptions = data.Assumptions with { SocialSecurityAnnualAmount = 30_000 }
+        };
+
+        var income = RetirementCalculator.Budget(data).Income!;
+
+        Assert.Equal(30_000, income.SocialSecurity);
+        Assert.Equal(income.BeforeTax + 30_000 - income.Tax - income.Penalty, income.AfterTax);
+    }
+
+    [Fact]
     public void WithoutConfiguration_SaysSo()
     {
         var overview = RetirementCalculator.Overview(new Sample { Configuration = null }.Build());

@@ -54,7 +54,8 @@ internal class AccountRepository(
             InstitutionId = institution.Id,
             Kind = account.Kind,
             TaxTreatment = account.TaxTreatment,
-            ClosedDate = account.ClosedDate
+            ClosedDate = account.ClosedDate,
+            StockPercentage = account.StockPercentage
         };
 
         // Add directly rather than via institution.Accounts, which isn't loaded when the institution query above doesn't Include it.
@@ -79,6 +80,13 @@ internal class AccountRepository(
         if (institution is null)
             return Result.Failure($"Institution with ID '{institutionId}' does not exist.");
 
+        var measures = await dbContext.Goals
+            .Where(g => g.AccountId == account.Id)
+            .Select(g => g.Measure)
+            .ToListAsync(cancellationToken);
+        if (measures.Any(measure => !Goal.Fits(measure, account.Kind)))
+            return Result.Failure("A goal uses this account. Delete the goal before changing the account type.");
+
         if (accountEntity.InstitutionId != institution.Id)
         {
             var nextDisplayOrder = await dbContext.Accounts
@@ -93,6 +101,7 @@ internal class AccountRepository(
         accountEntity.Kind = account.Kind;
         accountEntity.TaxTreatment = account.TaxTreatment;
         accountEntity.ClosedDate = account.ClosedDate;
+        accountEntity.StockPercentage = account.StockPercentage;
         accountEntity.InstitutionId = institution.Id;
 
         await dbContext.SaveChangesAsync(cancellationToken);

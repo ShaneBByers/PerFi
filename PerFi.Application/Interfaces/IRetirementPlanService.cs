@@ -16,4 +16,7 @@ public interface IRetirementPlanService
     Task<RetirementSettings> GetSettingsAsync(CancellationToken cancellationToken = default);
     Task<Result> SaveAssumptionsAsync(RetirementAssumptions assumptions, CancellationToken cancellationToken = default);
     Task<Result> SaveAllocationAsync(IReadOnlyList<AllocationStep> steps, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RetirementScenario>> GetScenariosAsync(CancellationToken cancellationToken = default);
+    Task<Result<int>> SaveScenarioAsync(RetirementScenario scenario, CancellationToken cancellationToken = default);
+    Task<Result> DeleteScenarioAsync(int id, CancellationToken cancellationToken = default);
 }

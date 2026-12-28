@@ -36,7 +36,12 @@ public sealed record HomeOverview(
     HomeUpdate Update, decimal NetWorth, DateOnly? BaselineDate, ChangeBreakdown Change, HomeInvested Invested, HomeSpending Spending,
     HomeRetirement Retirement);
 
-public sealed record HomeRetirement(int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge);
+public sealed record HomeRetirement(int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge, bool Rebalance);
+
+public sealed record AllocationStatus(
+    decimal? Stocks, decimal? Plan, decimal? Difference, decimal Coverage, bool Rebalance, IReadOnlyList<AllocationAccount> Accounts);
+
+public sealed record AllocationAccount(int AccountId, string Name, decimal Balance, decimal? Stocks, decimal? Difference);
 
 public sealed record HomeUpdate(DateOnly? LastEntry, DateOnly? Due, decimal ToCopy);
 
@@ -86,20 +91,25 @@ public sealed record PaycheckDeduction(DeductionType Type, decimal Amount);
 
 public sealed record SavePaycheckRequest(
     DateOnly PayDate, PaycheckType Type, decimal GrossAmount, IReadOnlyList<PaycheckDeduction> Deductions,
-    IReadOnlyList<PaycheckContributionRequest>? Contributions = null);
+    IReadOnlyList<PaycheckContributionRequest>? Contributions = null, IReadOnlyList<int>? UnlinkedContributionIds = null);
 
-public sealed record PaycheckContributionRequest(int AccountId, ContributionContributorType Contributor, decimal Amount, DateOnly? Date);
+public sealed record PaycheckContributionRequest(
+    int AccountId, ContributionContributorType Contributor, decimal Amount, DateOnly? Date, int? Id = null);
+
+public sealed record SaveUpdateRequest(
+    Guid SaveId, DateOnly Date, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap,
+    IReadOnlyList<SavePaycheckRequest> Paychecks, IReadOnlyList<CreateContributionRequest> Contributions);
 
 public sealed record PaycheckYear(
     int Year, IReadOnlyList<int> Years, IReadOnlyList<PaycheckSummary> Paychecks, PaycheckBreakdown Total, decimal? TaxRate);
 
 public sealed record PaycheckSummary(
     int Id, DateOnly PayDate, PaycheckType Type, PaycheckBreakdown Breakdown, IReadOnlyList<PaycheckDeduction> Deductions,
-    IReadOnlyList<PaycheckContribution> Contributions);
+    IReadOnlyList<PaycheckContribution> Contributions, IReadOnlyList<ContributionEntry> Linkable);
 
 public sealed record PaycheckContribution(
     int Id, int AccountId, string AccountName, AccountKind Kind, ContributionContributorType Contributor, decimal Amount,
-    decimal? PlanAmount, bool IsRoth);
+    decimal? PlanAmount, bool IsRoth, DateOnly Date);
 
 public sealed record PaycheckBreakdown(
     decimal Gross, decimal PreTax, decimal Taxes, decimal Roth, decimal Other, decimal TakeHome, decimal Invested, decimal Saved, decimal Employer);
@@ -161,15 +171,15 @@ public sealed record DraftContribution(
     decimal? PlanAmount, bool FromPaycheck);
 
 // Progress
-public enum GoalMeasure { NetWorth, AllInvestments, RetirementAccounts }
+public enum GoalMeasure { NetWorth, AllInvestments, RetirementAccounts, HSA, Brokerage, Savings, AccountBalance, DebtPayoff }
 
 public enum UpcomingType { Plan, Level, Debt, Age, Goal }
 
 public sealed record GoalProgress(
     int Id, string Name, GoalMeasure Measure, decimal TargetAmount, DateOnly? TargetDate, decimal Current, decimal Percent,
-    bool Reached, DateOnly? Estimate, bool? OnTrack);
+    bool Reached, DateOnly? Estimate, bool? OnTrack, int? AccountId, string? AccountName);
 
-public sealed record SaveGoalRequest(string Name, GoalMeasure Measure, decimal TargetAmount, DateOnly? TargetDate);
+public sealed record SaveGoalRequest(string Name, GoalMeasure Measure, decimal TargetAmount, DateOnly? TargetDate, int? AccountId);
 
 public enum AgeEvent { RuleOf55, EarlyWithdrawal, SocialSecurity, Medicare, RequiredDistributions }
 
@@ -206,11 +216,12 @@ public sealed record RetirementOverview(
     bool HasConfiguration, int RetirementAge, decimal Value, decimal WithdrawalRate, decimal Income, decimal Salary,
     decimal? IncomeVsSalary, IReadOnlyList<AgePoint> History, IReadOnlyList<AgePoint> Projection,
     IReadOnlyList<RetirementYear> Years, int YearsShort, StopInvesting? StopInvesting, RetirementInputs Inputs,
-    IReadOnlyList<string> UntaxedAccounts);
+    IReadOnlyList<string> UntaxedAccounts, RetirementAssumptions Assumptions);
 
 public sealed record AgePoint(decimal Age, DateOnly Date, decimal Value);
 
-public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax, decimal Balance);
+public sealed record RetirementYear(
+    int Age, int Year, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax, decimal Penalty, decimal Balance);
 
 public sealed record RetirementInputs(
     int RetireAge, int CurrentAge, decimal? MonthlyAmount, int StopAge, decimal? Spending, decimal StockReturn, decimal BondReturn);
@@ -238,11 +249,70 @@ public sealed record SaveBudgetRequest(decimal YearlyAmount, int? StartAge, int?
 public sealed record SaveExtraExpenseRequest(string Name, decimal YearlyAmount, int? StartAge, int? EndAge);
 
 public sealed record RetirementIncome(
-    decimal BeforeTax, decimal Tax, decimal AfterTax, decimal Surplus, decimal? ShareUsed, IReadOnlyList<string> UntaxedAccounts);
+    decimal BeforeTax, decimal SocialSecurity, decimal Tax, decimal Penalty, decimal AfterTax, decimal Surplus, decimal? ShareUsed,
+    IReadOnlyList<string> UntaxedAccounts);
+
+public sealed record SimulationRequest(
+    int Runs, int? RetireAge, int? PlanToAge, decimal? Spending, decimal? StockPercentage, decimal? StockReturn,
+    decimal? BondReturn, decimal? StockVolatility, decimal? BondVolatility, decimal? CrashPercentage, decimal? CutPercentage,
+    decimal? SocialSecurityAmount, int? SocialSecurityStartAge, WithdrawalChoicesRequest Choices);
+
+public sealed record SimulationResult(
+    int Runs, int RetireAge, RetirementAssumptions Assumptions, decimal SuccessRate, decimal Ending10, decimal Ending50,
+    decimal Ending90, IReadOnlyList<PercentilePoint> ByAge, IReadOnlyList<SimulationOrder> Orders,
+    IReadOnlyList<SimulationRun> Examples);
+
+public sealed record PercentilePoint(int Age, decimal P10, decimal P50, decimal P90);
+
+public sealed record SimulationOrder(WithdrawalOrder Order, decimal SuccessRate, decimal Median);
+
+public sealed record SimulationRun(int Percentile, IReadOnlyList<SimulationYear> Years);
+
+public sealed record SimulationYear(int Age, decimal Return, decimal Withdrawn, decimal Tax, decimal Short, decimal Balance);
+
+public sealed record RetirementScenario(
+    int Id, string Name, int? RetireAge, int? StopAge, decimal? MonthlyAmount, decimal? Spending, decimal? StockReturn,
+    decimal? BondReturn);
+
+public sealed record SmallestAmount(
+    int FromAge, int RetireAge, decimal Planned, decimal? MatchAmount, SmallestTarget? Budget, SmallestTarget? Salary);
+
+public sealed record SmallestTarget(decimal Need, decimal? YearlyAmount);
+
+public sealed record RetireAgeComparison(IReadOnlyList<RetireAgeOption> Options, RetirementAssumptions Assumptions);
+
+public sealed record RetireAgeOption(
+    int Age, bool IsPlan, decimal Invested, decimal Income, decimal Salary, decimal? IncomeVsSalary, bool RuleOf55,
+    decimal YearsToFiftyNineAndAHalf, decimal ReachableTaxable, decimal ReachableRoth, decimal Reachable401k,
+    decimal Reachable, decimal Needed, decimal Margin, decimal Penalties, int YearsShort);
+
+public sealed record WithdrawalChoicesRequest(
+    WithdrawalOrder? Order, decimal? Bracket, RothConversionMode? Conversion, decimal? ConversionAmount);
+
+public sealed record WithdrawalPlan(
+    RetirementAssumptions Assumptions, int RetireAge, PotBalances AtRetirement, IReadOnlyList<OrderResult> Orders,
+    IReadOnlyList<WithdrawalYear> Years);
+
+public sealed record PotBalances(decimal PreTax, decimal Roth, decimal Hsa, decimal Taxable, decimal Total);
+
+public sealed record OrderResult(WithdrawalOrder Order, decimal Tax, decimal Penalties, decimal Left, int YearsShort);
+
+public sealed record WithdrawalYear(
+    int Age, int Year, decimal PreTax, decimal Taxable, decimal Roth, decimal Hsa, decimal Converted,
+    decimal Tax, decimal Penalty, decimal Short, decimal Balance);
+
+public enum FilingStatus { Single, MarriedFilingJointly }
+
+public enum WithdrawalOrder { FillBracket, PreTaxFirst, TaxableFirst, Proportional }
+
+public enum RothConversionMode { None, FillBracket, FixedAmount }
 
 public sealed record RetirementAssumptions(
     decimal SocialSecurityAnnualAmount, int SocialSecurityStartAge, int PlanToAge, decimal WithdrawalRatePercentage,
-    decimal StockReturnPercentage, decimal BondReturnPercentage);
+    decimal StockReturnPercentage, decimal BondReturnPercentage, FilingStatus FilingStatus, decimal StateTaxPercentage,
+    decimal BracketToFillPercentage, decimal AssumedBasisPercentage, decimal? FullMatchPercentage, decimal YearlyMedicalAmount,
+    WithdrawalOrder WithdrawalOrder, RothConversionMode RothConversionMode, decimal? RothConversionAmount,
+    decimal StockVolatilityPercentage, decimal BondVolatilityPercentage);
 
 public sealed record AllocationStep(int Age, decimal StockPercentage);
 

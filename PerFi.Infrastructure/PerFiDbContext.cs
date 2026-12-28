@@ -23,6 +23,7 @@ public class PerFiDbContext(DbContextOptions<PerFiDbContext> options)
     public DbSet<GoalEntity> Goals { get; set; }
     public DbSet<RetirementAssumptionsEntity> RetirementAssumptions { get; set; }
     public DbSet<AllocationStepEntity> AllocationSteps { get; set; }
+    public DbSet<RetirementScenarioEntity> RetirementScenarios { get; set; }
     public DbSet<RetirementCategoryBudgetEntity> RetirementCategoryBudgets { get; set; }
     public DbSet<RetirementExtraExpenseEntity> RetirementExtraExpenses { get; set; }
     public DbSet<PaycheckEntity> Paychecks { get; set; }

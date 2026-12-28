@@ -256,6 +256,10 @@ app.MapMethods("/{**path}", ["GET", "POST", "PUT", "DELETE", "PATCH"], async (
 
 		async Task<IResult> ToResultAsync(HttpResponseMessage response)
 		{
+			// A 204 must not have a body; writing one cuts the connection.
+			if (response.StatusCode == HttpStatusCode.NoContent)
+				return Results.StatusCode(StatusCodes.Status204NoContent);
+
 			var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
 			var responseContentType = response.Content.Headers.ContentType?.ToString() ?? "application/json";
 			return Results.Content(responseBody, responseContentType, Encoding.UTF8, (int)response.StatusCode);

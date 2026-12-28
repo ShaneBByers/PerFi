@@ -248,6 +248,28 @@ public class FinanceSnapshotServiceTests
     }
 
     [Fact]
+    public async Task UpdateSnapshotCellsAsync_WithABalanceAfterTheAccountClosed_ReturnsFailure()
+    {
+        var account = new PerFi.Domain.Entities.Account(1, "Old", PerFi.Domain.Entities.AccountKind.Checking)
+        {
+            ClosedDate = new DateOnly(2026, 1, 1)
+        };
+        var accounts = new Mock<IAccountRepository>();
+        accounts.Setup(r => r.GetAccountByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        var snapshots = new Mock<IFinanceSnapshotRepository>();
+        snapshots.Setup(r => r.GetSnapshotByIdAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(
+            new PerFi.Domain.Entities.FinanceSnapshot(3, new DateOnly(2026, 1, 9), [new(account, 0m)]));
+        var service = new FinanceSnapshotService(snapshots.Object, accounts.Object);
+
+        var result = await service.UpdateSnapshotCellsAsync(new BulkUpdateFinanceSnapshotCellsCommand(
+            [new SnapshotCellUpdateCommand(3, 1, 10m)]));
+
+        Assert.True(result.IsFailure);
+        snapshots.Verify(r => r.UpdateSnapshotCellsAsync(
+            It.IsAny<IReadOnlyList<PerFi.Domain.Entities.SnapshotCellUpdate>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task DeleteSnapshotAsync_DelegatesToRepository()
     {
         var repo = new Mock<IFinanceSnapshotRepository>();

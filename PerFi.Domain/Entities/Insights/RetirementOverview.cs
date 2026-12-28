@@ -15,11 +15,14 @@ public sealed record RetirementOverview(
     int YearsShort,
     StopInvesting? StopInvesting,
     RetirementInputs Inputs,
-    IReadOnlyList<string> UntaxedAccounts);
+    IReadOnlyList<string> UntaxedAccounts,
+    // The assumptions this result came from.
+    RetirementAssumptions Assumptions);
 
 public sealed record AgePoint(decimal Age, DateOnly Date, decimal Value);
 
-public sealed record RetirementYear(int Age, int Year, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax, decimal Balance);
+public sealed record RetirementYear(
+    int Age, int Year, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax, decimal Penalty, decimal Balance);
 
 // The values the projection used. Spending is yearly and after tax; null when nothing is entered.
 public sealed record RetirementInputs(

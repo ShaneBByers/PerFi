@@ -12,5 +12,6 @@ internal static class AccountResponses
             new InstitutionIdentityResponse(account.InstitutionId, institutionName),
             account.Kind,
             account.TaxTreatment,
-            account.ClosedDate);
+            account.ClosedDate,
+            account.StockPercentage);
 }

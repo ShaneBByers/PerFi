@@ -34,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IRetirementPlanService, RetirementPlanService>();
         services.AddScoped<IPaycheckService, PaycheckService>();
+        services.AddScoped<IUpdateSaveService, UpdateSaveService>();
 
         return services;
     }

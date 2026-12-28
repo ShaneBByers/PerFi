@@ -46,5 +46,5 @@ public class GoalsController(IGoalService goalService) : ControllerBase
     }
 
     private static SaveGoalCommand ToCommand(SaveGoalRequest request)
-        => new(request.Name, request.Measure, request.TargetAmount, request.TargetDate);
+        => new(request.Name, request.Measure, request.TargetAmount, request.TargetDate, request.AccountId);
 }

@@ -395,6 +395,13 @@
                         @TaxOptions
                     </select>
                 </div>
+                @if (HoldsStocks(createAccountModel.Kind))
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="accountStocks">Stocks %</label>
+                        <input type="number" min="0" max="100" step="any" id="accountStocks" class="form-control" @bind="createAccountModel.StockPercentage" />
+                    </div>
+                }
                 <div class="col-12 d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Save Account</button>
                     <button class="btn btn-outline-secondary" type="button" @onclick="CloseAccountModal">Cancel</button>
@@ -440,6 +447,13 @@
                     <label class="form-label" for="editAccountClosed">Closed</label>
                     <input type="date" id="editAccountClosed" class="form-control" @bind="editAccountModel.ClosedDate" />
                 </div>
+                @if (HoldsStocks(editAccountModel.Kind))
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="editAccountStocks">Stocks %</label>
+                        <input type="number" min="0" max="100" step="any" id="editAccountStocks" class="form-control" @bind="editAccountModel.StockPercentage" />
+                    </div>
+                }
                 <div class="col-12 d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Save Changes</button>
                     <button class="btn btn-outline-secondary" type="button" @onclick="CloseAccountModal">Cancel</button>
@@ -912,12 +926,16 @@
         await LoadAllAsync();
     }
 
+    private static bool HoldsStocks(AccountKind kind)
+        => kind is AccountKind.Plan401k or AccountKind.IRA or AccountKind.HSA or AccountKind.Brokerage;
+
     private void StartCreateAccount(int institutionId = 0)
     {
         createAccountModel.AccountName = string.Empty;
         createAccountModel.InstitutionId = institutionId;
         createAccountModel.Kind = AccountKind.Checking;
         createAccountModel.TaxTreatment = null;
+        createAccountModel.StockPercentage = null;
         isCreatingAccount = true;
     }
 
@@ -932,7 +950,8 @@
         isSubmitting = true;
 
         var result = await AccountsApiClient.CreateAsync(new CreateAccountRequest(createAccountModel.AccountName, createAccountModel.InstitutionId,
-            createAccountModel.Kind, createAccountModel.TaxTreatment, ClosedDate: null));
+            createAccountModel.Kind, createAccountModel.TaxTreatment, ClosedDate: null,
+            HoldsStocks(createAccountModel.Kind) ? createAccountModel.StockPercentage : null));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -954,7 +973,8 @@
         isSubmitting = true;
 
         var result = await AccountsApiClient.UpdateAsync(editAccountModel.Id, new UpdateAccountRequest(editAccountModel.AccountName, editAccountModel.InstitutionId,
-            editAccountModel.Kind, editAccountModel.TaxTreatment, editAccountModel.ClosedDate));
+            editAccountModel.Kind, editAccountModel.TaxTreatment, editAccountModel.ClosedDate,
+            HoldsStocks(editAccountModel.Kind) ? editAccountModel.StockPercentage : null));
         isSubmitting = false;
 
         if (!result.IsSuccess)
@@ -977,7 +997,8 @@
             InstitutionId = account.Institution.Id,
             Kind = account.Kind,
             TaxTreatment = account.TaxTreatment,
-            ClosedDate = account.ClosedDate
+            ClosedDate = account.ClosedDate,
+            StockPercentage = account.StockPercentage
         };
     }
 
@@ -1270,6 +1291,7 @@
         public int InstitutionId { get; set; }
         public AccountKind Kind { get; set; }
         public TaxTreatment? TaxTreatment { get; set; }
+        public decimal? StockPercentage { get; set; }
     }
 
     private sealed class EditAccountModel
@@ -1280,6 +1302,7 @@
         public AccountKind Kind { get; set; }
         public TaxTreatment? TaxTreatment { get; set; }
         public DateOnly? ClosedDate { get; set; }
+        public decimal? StockPercentage { get; set; }
     }
 
     private sealed class CreateTransactionCategoryGroupModel

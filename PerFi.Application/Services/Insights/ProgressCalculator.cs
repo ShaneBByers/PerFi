@@ -81,7 +81,7 @@ internal static class ProgressCalculator
             }
         }
 
-        foreach (var series in Enum.GetValues<GoalMeasure>())
+        foreach (var series in Insights.Milestones.Series)
         {
             if (Insights.Milestones.Levels(ledger, data.Configuration, series).FirstOrDefault(l => l.IsEstimate) is { } next)
                 items.Add(new UpcomingItem(next.Date, UpcomingType.Level, next.Age, Series: series, Level: next.Level));
@@ -89,7 +89,10 @@ internal static class ProgressCalculator
 
         foreach (var goal in GoalCalculator.Progress(data, ledger))
         {
-            if (goal.Estimate is { } reach)
+            // Savings stays in the background.
+            var savings = goal.Measure == GoalMeasure.Savings
+                || (goal.AccountId is { } id && accounts.TryGetValue(id, out var account) && account.Kind == AccountKind.Savings);
+            if (goal.Estimate is { } reach && !savings)
                 items.Add(new UpcomingItem(reach, UpcomingType.Goal, Age(reach), AccountName: goal.Name, Level: goal.TargetAmount));
         }
 

@@ -56,7 +56,8 @@ internal class InstitutionRepository(
                 DisplayOrder = a.DisplayOrder,
                 Kind = a.Kind,
                 TaxTreatment = a.TaxTreatment,
-                ClosedDate = a.ClosedDate
+                ClosedDate = a.ClosedDate,
+                StockPercentage = a.StockPercentage
             })]
         };
 

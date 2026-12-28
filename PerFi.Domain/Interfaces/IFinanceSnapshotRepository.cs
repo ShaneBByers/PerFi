@@ -11,4 +11,7 @@ public interface IFinanceSnapshotRepository
     Task<Result> UpdateSnapshotAsync(FinanceSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<Result> UpdateSnapshotCellsAsync(IReadOnlyList<SnapshotCellUpdate> updates, CancellationToken cancellationToken = default);
     Task<Result> DeleteSnapshotAsync(int snapshotId, CancellationToken cancellationToken = default);
+    Task<bool> WasSavedAsync(Guid saveId, CancellationToken cancellationToken = default);
+    Task<int?> GetSnapshotIdByDateAsync(DateOnly date, CancellationToken cancellationToken = default);
+    Task<Result> SetSaveIdAsync(int snapshotId, Guid saveId, CancellationToken cancellationToken = default);
 }

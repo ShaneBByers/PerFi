@@ -5,6 +5,10 @@ namespace PerFi.Application.Services.Insights;
 
 internal static class Milestones
 {
+    // Goals measure more than these; milestones don't.
+    public static readonly IReadOnlyList<GoalMeasure> Series =
+        [GoalMeasure.NetWorth, GoalMeasure.AllInvestments, GoalMeasure.RetirementAccounts];
+
     public static decimal StepFor(GoalMeasure series) => series == GoalMeasure.NetWorth ? 50_000 : 25_000;
 
     public static decimal Value(Ledger ledger, GoalMeasure series, int index) => series switch

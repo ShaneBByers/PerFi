@@ -3,8 +3,6 @@
 @using System.Globalization
 @using System.Text.Json
 @inject InsightsApiClient Insights
-@inject ISnapshotsApiClient Snapshots
-@inject IContributionsApiClient Contributions
 @inject EditApiClient Edits
 @inject IToastService Toasts
 @inject NavigationManager Navigation
@@ -13,7 +11,7 @@
 
 <div class="pf-head">
     <h1>Update</h1>
-    <input type="date" aria-label="Update date" value="@_date" disabled="@(_entrySaved || _saving)" @onchange="ChangeDateAsync" />
+    <input type="date" aria-label="Update date" value="@_date" disabled="@_saving" @onchange="ChangeDateAsync" />
 </div>
 
 @if (_failed)
@@ -60,7 +58,7 @@ else
                         <span class="num muted">@Fmt.Money(account.IsDebt ? -account.Previous : account.Previous)</span>
                         <input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-balance data-previous="@Fill(account.Saved ?? account.Previous, account)"
                                placeholder="@Fill(account.Saved, account)"
-                               aria-label="@account.Name" class="@(unreadable || unusual ? "flag" : null)" readonly="@_entrySaved"
+                               aria-label="@account.Name" class="@(unreadable || unusual ? "flag" : null)"
                                value="@_balances.GetValueOrDefault(account.AccountId)" @oninput="args => _balances[account.AccountId] = args.Value?.ToString() ?? string.Empty" />
                         <span class="num delta @(unreadable ? "warn" : Fmt.Tone(moved ?? 0))">@(unreadable ? "Check" : moved is null ? "" : Fmt.Delta(moved.Value))</span>
                     </div>
@@ -149,7 +147,7 @@ else
     </div>
 
     var waiting = Accounts.Count(a => Entered(a) is null);
-    var badRows = _rows.Count(r => r.On && !r.Saved && !Fmt.TryReadAmount(r.Amount, out _)) + _pays.Count(Unreadable);
+    var badRows = _rows.Count(r => r.On && !Fmt.TryReadAmount(r.Amount, out _)) + _pays.Count(Unreadable);
     var totals = Totals();
 
     <div class="savebar">
@@ -163,7 +161,7 @@ else
         <div class="save-side">
             <span class="small warn">@(waiting > 0 ? $"{waiting} left" : badRows > 0 ? "Check amounts" : "Ready")</span>
             <button type="button" id="save-update" class="primary" disabled="@(_saving || _loading || waiting > 0 || badRows > 0)" @onclick="SaveAsync">
-                @(_entrySaved ? "Save the rest" : _form.ExistingEntryId is null ? "Save" : "Replace") <span class="small">⌘↵</span>
+                @(_form.ExistingEntryId is null ? "Save" : "Replace") <span class="small">⌘↵</span>
             </button>
         </div>
     </div>
@@ -180,7 +178,6 @@ else
         public required string Amount { get; set; }
         public decimal? PlanAmount { get; init; }
         public bool On { get; set; } = true;
-        public bool Saved { get; set; }
         // The paycheck this is taken from or paid with; null for anything else.
         public Pay? Paycheck { get; set; }
     }
@@ -192,7 +189,6 @@ else
         public string Gross { get; set; } = string.Empty;
         public Dictionary<DeductionType, string> Deductions { get; } = [];
         public bool On { get; set; } = true;
-        public bool Saved { get; set; }
     }
 
     private sealed class NewRow
@@ -215,11 +211,7 @@ else
     private bool _failed;
     private bool _saving;
     private bool _loading;
-    private bool _entrySaved;
-    // Set once anything has been sent: a lost or late reply may hide something the server did save.
-    private bool _attempted;
-    private HashSet<int> _knownContributions = [];
-    private HashSet<int> _knownPaychecks = [];
+    private Guid _saveId;
     private int _version;
 
     private IEnumerable<UpdateAccount> Accounts => _form?.Institutions.SelectMany(i => i.Accounts) ?? [];
@@ -239,7 +231,7 @@ else
 
             _form = form;
             _failed = false;
-            _attempted = false;
+            _saveId = Guid.NewGuid();
             _date = form.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             _pays = [.. form.Paychecks.Select(p =>
             {
@@ -284,45 +276,6 @@ else
     private string FormPath(string? date)
         => $"api/update/form?source={_source}" + (string.IsNullOrEmpty(date) ? string.Empty : $"&date={date}");
 
-    // What existed before anything was sent, so a retry can tell what this page saved, whatever its date.
-    private async Task RememberExistingAsync()
-    {
-        _knownContributions = [.. (await Contributions.GetAllAsync()).Select(c => c.Id)];
-        _knownPaychecks = [.. (await Insights.GetAsync<List<RecordedPaycheck>>("api/paychecks")).Select(p => p.Id)];
-    }
-
-    // Before sending again, picks up whatever an earlier attempt saved without the reply arriving.
-    private async Task ReconcileAsync()
-    {
-        var latest = await Insights.GetAsync<UpdateForm>(FormPath(_date));
-
-        if (!_entrySaved && latest.ExistingEntryId is { } entryId)
-            _form = _form! with { ExistingEntryId = entryId };
-
-        var unclaimed = (await Contributions.GetAllAsync()).Where(c => !_knownContributions.Contains(c.Id)).ToList();
-
-        foreach (var row in _rows.Where(r => r.On).OrderByDescending(r => r.Saved))
-        {
-            if (!Fmt.TryReadAmount(row.Amount, out var amount))
-                continue;
-
-            var match = unclaimed.FirstOrDefault(c => c.Account.Id == row.AccountId && c.Contributor == row.Contributor && c.Date == row.Date && c.Amount == amount);
-            if (match is null)
-                continue;
-
-            unclaimed.Remove(match);
-            row.Saved = true;
-        }
-
-        // A paycheck saves with its contributions, so finding it means they were saved too.
-        var paychecks = await Insights.GetAsync<List<RecordedPaycheck>>("api/paychecks");
-        foreach (var pay in _pays.Where(p => !p.Saved))
-        {
-            if (paychecks.Any(p => !_knownPaychecks.Contains(p.Id) && p.PayDate == pay.Date && p.Type == pay.Type))
-                pay.Saved = true;
-        }
-    }
-
     private Task ChangeDateAsync(ChangeEventArgs args)
     {
         _date = args.Value?.ToString() ?? _date;
@@ -331,7 +284,7 @@ else
 
     private Task ChangeSourceAsync(string source)
     {
-        if (_entrySaved || _saving)
+        if (_saving)
             return Task.CompletedTask;
 
         _source = source;
@@ -360,22 +313,22 @@ else
             return;
 
         pay.Date = date;
-        foreach (var row in _rows.Where(r => r.Paycheck == pay && !r.Saved))
+        foreach (var row in _rows.Where(r => r.Paycheck == pay))
             row.Date = date;
     }
 
     private void MoveIn(Row row)
     {
-        row.Paycheck = _pays.FirstOrDefault(p => p.Date == row.Date && !p.Saved) ?? _pays.First(p => !p.Saved);
+        row.Paycheck = _pays.FirstOrDefault(p => p.Date == row.Date) ?? _pays.First();
         row.Date = row.Paycheck.Date;
     }
 
     // A paycheck is only saved when its gross is filled in; otherwise its contributions save on their own.
-    private static bool Saves(Pay pay) => pay.On && !pay.Saved && !string.IsNullOrWhiteSpace(pay.Gross);
+    private static bool Saves(Pay pay) => pay.On && !string.IsNullOrWhiteSpace(pay.Gross);
 
     private static bool Unreadable(Pay pay)
     {
-        if (!pay.On || pay.Saved)
+        if (!pay.On)
             return false;
 
         var deductions = pay.Deductions.Values.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
@@ -407,23 +360,19 @@ else
         <div class="paycheck" @key="pay">
             <div class="pf-row wrap">
                 <label class="pf-row">
-                    <input type="checkbox" tabindex="-1" aria-label="Include @title" checked="@pay.On" disabled="@pay.Saved" @onchange="args => pay.On = args.Value is true" />
+                    <input type="checkbox" tabindex="-1" aria-label="Include @title" checked="@pay.On" @onchange="args => pay.On = args.Value is true" />
                     <b>@title</b>
                 </label>
-                @if (pay.Saved)
-                {
-                    <span class="pf-badge">Saved</span>
-                }
             </div>
             <div class="pf-inputs">
                 @if (pay.Type == PaycheckType.Bonus)
                 {
-                    <label class="input"><span class="label">Pay date</span><input type="date" value="@pay.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" disabled="@pay.Saved" @onchange="args => SetPayDate(pay, args)" /></label>
+                    <label class="input"><span class="label">Pay date</span><input type="date" value="@pay.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="args => SetPayDate(pay, args)" /></label>
                 }
-                <label class="input"><span class="label">Gross</span><input inputmode="decimal" readonly="@pay.Saved" value="@pay.Gross" @oninput="args => pay.Gross = args.Value?.ToString() ?? string.Empty" /></label>
+                <label class="input"><span class="label">Gross</span><input inputmode="decimal" value="@pay.Gross" @oninput="args => pay.Gross = args.Value?.ToString() ?? string.Empty" /></label>
                 @foreach (var type in Enum.GetValues<DeductionType>())
                 {
-                    <label class="input"><span class="label">@Labels.Deduction(type)</span><input inputmode="decimal" readonly="@pay.Saved" value="@pay.Deductions.GetValueOrDefault(type)" @oninput="args => pay.Deductions[type] = args.Value?.ToString() ?? string.Empty" /></label>
+                    <label class="input"><span class="label">@Labels.Deduction(type)</span><input inputmode="decimal" value="@pay.Deductions.GetValueOrDefault(type)" @oninput="args => pay.Deductions[type] = args.Value?.ToString() ?? string.Empty" /></label>
                 }
             </div>
             @foreach (var row in _rows.Where(r => r.Paycheck == pay))
@@ -481,35 +430,31 @@ else
         var label = $"{row.Name}{(row.Contributor == ContributionContributorType.Self ? "" : $" {Labels.Contributor(row.Contributor)}")}";
 
         <div class="contrib" @key="row">
-            <input type="checkbox" tabindex="-1" aria-label="Include @label" checked="@row.On" disabled="@row.Saved" @onchange="args => row.On = args.Value is true" />
+            <input type="checkbox" tabindex="-1" aria-label="Include @label" checked="@row.On" @onchange="args => row.On = args.Value is true" />
             <span>
                 @label
                 @if (several)
                 {
                     <span class="small muted">@Fmt.Date(row.Date)</span>
                 }
-                @if (row.Saved)
-                {
-                    <span class="pf-badge">Saved</span>
-                }
-                else if (row.PlanAmount is { } plan && Fmt.TryReadAmount(row.Amount, out var amount) && Math.Abs(plan - amount) >= 1)
+                @if (row.PlanAmount is { } plan && Fmt.TryReadAmount(row.Amount, out var amount) && Math.Abs(plan - amount) >= 1)
                 {
                     <span class="pf-badge plan">Plan @Fmt.Money(plan)</span>
                 }
-                @if (!row.Saved && row.Paycheck is not null)
+                @if (row.Paycheck is not null)
                 {
                     <button type="button" tabindex="-1" class="small-button" @onclick="() => row.Paycheck = null">Move out</button>
                 }
-                else if (!row.Saved && _pays.Any(p => !p.Saved))
+                else if (_pays.Count > 0)
                 {
                     <button type="button" tabindex="-1" class="small-button" @onclick="() => MoveIn(row)">Move to pay</button>
                 }
             </span>
-            <input inputmode="decimal" aria-label="@label contribution" readonly="@row.Saved" value="@row.Amount" @oninput="args => row.Amount = args.Value?.ToString() ?? string.Empty" />
+            <input inputmode="decimal" aria-label="@label contribution" value="@row.Amount" @oninput="args => row.Amount = args.Value?.ToString() ?? string.Empty" />
         </div>
     };
 
-    // The entry and each contribution are separate requests, so a retry only sends what is still missing.
+    // Everything goes in one request and is saved together. The same ID is sent again after a lost reply.
     private async Task SaveAsync()
     {
         if (_form is null || _saving || _loading)
@@ -519,82 +464,48 @@ else
 
         try
         {
-            if (_attempted)
-                await ReconcileAsync();
-            else
-                await RememberExistingAsync();
-
-            _attempted = true;
-
-            if (!_entrySaved)
+            var paychecks = _pays.Where(Saves).ToList();
+            var contributions = new List<CreateContributionRequest>();
+            foreach (var row in _rows.Where(r => r.On && (r.Paycheck is null || !paychecks.Contains(r.Paycheck))))
             {
-                var balances = Accounts.ToDictionary(a => a.AccountId, a => Entered(a)!.Value);
-                var result = _form.ExistingEntryId is { } id
-                    ? await Snapshots.UpdateAsync(id, _form.Date, balances)
-                    : await Snapshots.CreateAsync(_form.Date, balances);
-
-                if (!result.IsSuccess)
-                {
-                    Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
-                    return;
-                }
-
-                _entrySaved = true;
+                if (RowAmount(row) != 0)
+                    contributions.Add(new CreateContributionRequest(row.Date, RowAmount(row), row.Contributor, row.AccountId));
             }
 
-            foreach (var pay in _pays.Where(Saves).ToList())
-            {
-                var rows = _rows.Where(r => r.Paycheck == pay && r.On && !r.Saved && RowAmount(r) != 0).ToList();
-                Fmt.TryReadAmount(pay.Gross, out var gross);
-
-                var result = await Edits.PostAsync("api/paychecks", new SavePaycheckRequest(
-                    pay.Date, pay.Type, gross, Deductions(pay),
-                    [.. rows.Select(r => new PaycheckContributionRequest(r.AccountId, r.Contributor, RowAmount(r), r.Date))]));
-                if (!result.IsSuccess)
+            var request = new SaveUpdateRequest(
+                _saveId,
+                _form.Date,
+                Accounts.ToDictionary(a => a.AccountId, a => Entered(a)!.Value),
+                [.. paychecks.Select(pay =>
                 {
-                    ReportPartial(result.ErrorMessage);
-                    return;
-                }
+                    Fmt.TryReadAmount(pay.Gross, out var gross);
+                    return new SavePaycheckRequest(pay.Date, pay.Type, gross, Deductions(pay),
+                        [.. _rows.Where(r => r.Paycheck == pay && r.On && RowAmount(r) != 0)
+                            .Select(r => new PaycheckContributionRequest(r.AccountId, r.Contributor, RowAmount(r), r.Date))]);
+                })],
+                contributions);
 
-                pay.Saved = true;
-                rows.ForEach(r => r.Saved = true);
+            var (result, created) = await Edits.PostNewAsync("api/update", request);
+            if (!result.IsSuccess)
+            {
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+                return;
             }
 
-            foreach (var row in _rows.Where(r => r.On && !r.Saved).ToList())
+            if (created)
             {
-                if (!Fmt.TryReadAmount(row.Amount, out var amount) || amount == 0)
-                    continue;
-
-                var result = await Contributions.CreateAsync(row.Date, amount, row.Contributor, row.AccountId);
-                if (!result.IsSuccess)
-                {
-                    ReportPartial(result.ErrorMessage);
-                    return;
-                }
-
-                row.Saved = true;
+                Toasts.ShowSuccess("Saved");
+                Navigation.NavigateTo(string.Empty);
+                return;
             }
 
-            Toasts.ShowSuccess("Saved");
-            Navigation.NavigateTo(string.Empty);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
-        {
-            if (_entrySaved)
-                ReportPartial(ex.Message);
-            else
-                Toasts.ShowError("Couldn’t confirm the save. Saving again is safe.");
+            // An earlier send went through, so show what was saved.
+            Toasts.ShowSuccess("Already saved");
+            await LoadAsync(_date);
         }
         finally
         {
             _saving = false;
         }
-    }
-
-    private void ReportPartial(string? error)
-    {
-        var saved = _rows.Count(r => r.Saved);
-        var left = _rows.Count(r => r.On && !r.Saved);
-        Toasts.ShowError($"Entry saved. Contributions: {saved} saved, {left} left. {error}");
     }
 }

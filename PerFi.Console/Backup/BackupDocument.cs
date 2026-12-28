@@ -19,10 +19,10 @@ public sealed record BackupDocument(
     IReadOnlyList<BackupTransaction> Transactions,
     IReadOnlyList<BackupContribution> Contributions)
 {
-    public const string CurrentSchemaVersion = "1.9";
+    public const string CurrentSchemaVersion = "2.0";
 
     // Older files still import; anything they lack stays empty.
-    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", CurrentSchemaVersion];
+    public static readonly IReadOnlyList<string> SupportedSchemaVersions = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", CurrentSchemaVersion];
 
     public IReadOnlyList<BackupGoal>? Goals { get; init; }
     public RetirementAssumptions? RetirementAssumptions { get; init; }
@@ -30,9 +30,20 @@ public sealed record BackupDocument(
     public IReadOnlyList<BackupCategoryBudget>? CategoryBudgets { get; init; }
     public IReadOnlyList<BackupExtraExpense>? ExtraExpenses { get; init; }
     public IReadOnlyList<BackupPaycheck>? Paychecks { get; init; }
+    public IReadOnlyList<BackupScenario>? RetirementScenarios { get; init; }
 }
 
-public sealed record BackupGoal(string Name, string Measure, decimal TargetAmount, DateOnly? TargetDate);
+public sealed record BackupScenario(
+    string Name,
+    int? RetireAge = null,
+    int? StopAge = null,
+    decimal? MonthlyAmount = null,
+    decimal? Spending = null,
+    decimal? StockReturn = null,
+    decimal? BondReturn = null);
+
+public sealed record BackupGoal(
+    string Name, string Measure, decimal TargetAmount, DateOnly? TargetDate, string? Institution = null, string? Account = null);
 
 // Contributions that are part of a paycheck are listed here rather than in the top-level list.
 public sealed record BackupPaycheck(
@@ -68,7 +79,8 @@ public sealed record BackupAccount(
     string? Kind,
     IReadOnlyList<BackupAccountContributionPlan>? ContributionPlans,
     string? TaxTreatment = null,
-    DateOnly? ClosedDate = null);
+    DateOnly? ClosedDate = null,
+    decimal? StockPercentage = null);
 
 public sealed record BackupAccountContributionPlan(
     string ContributorType,
@@ -116,6 +128,8 @@ public static class BackupJsonOptions
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // Enums in the retirement assumptions are written by name, like the rest of the file.
+        Converters = { new JsonStringEnumConverter() },
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 }

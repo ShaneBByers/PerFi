@@ -8,4 +8,5 @@ public record UpdateAccountCommand(
     int InstitutionId,
     AccountKind Kind,
     TaxTreatment? TaxTreatment = null,
-    DateOnly? ClosedDate = null);
+    DateOnly? ClosedDate = null,
+    decimal? StockPercentage = null);

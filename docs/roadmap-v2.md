@@ -1,5 +1,7 @@
 # PerFi roadmap v2
 
+> **History.** Much of this is now built. What is left is in [roadmap-v3.md](./roadmap-v3.md).
+
 What is left to build. It replaces [roadmap.md](./roadmap.md), which is kept as history. IDs are unchanged.
 
 Built so far: the new UI (P1), L1, L2, L3, L6 (except PDF import), L7, L12 (plan only), R0 (main fields), R1, R2 (without saved scenarios or penalties) and R3.

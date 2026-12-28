@@ -83,8 +83,13 @@ public sealed class ExportBackupOperation(
                 [.. paycheck.Deductions.Select(d => new BackupDeduction(d.Type.ToString(), d.Amount))],
                 BuildContributions(contributions.Where(c => c.PaycheckId == paycheck.Id), accountLookup)))),
             Goals = OmitEmpty((await goalService.GetGoalsAsync(cancellationToken))
-                .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate))),
+                .Select(goal => new BackupGoal(goal.Name, goal.Measure.ToString(), goal.TargetAmount, goal.TargetDate,
+                    goal.AccountId is { } id ? accountLookup[id].Institution : null,
+                    goal.AccountId is { } accountId ? accountLookup[accountId].Account : null))),
             RetirementAssumptions = await retirementPlans.GetAssumptionsAsync(cancellationToken),
+            RetirementScenarios = OmitEmpty((await retirementPlans.GetScenariosAsync(cancellationToken))
+                .Select(s => new BackupScenario(
+                    s.Name, s.RetireAge, s.StopAge, s.MonthlyAmount, s.Spending, s.StockReturn, s.BondReturn))),
             AllocationSteps = OmitEmpty(await retirementPlans.GetAllocationAsync(cancellationToken)),
             CategoryBudgets = OmitEmpty(BuildCategoryBudgets(await retirementBudgets.GetCategoryBudgetsAsync(cancellationToken), categories)),
             ExtraExpenses = OmitEmpty((await retirementBudgets.GetExtraExpensesAsync(cancellationToken))
@@ -176,7 +181,8 @@ public sealed class ExportBackupOperation(
                 account.Kind.ToString(),
                 BuildAccountContributionPlans(contributionPlansByAccountId[account.Id]),
                 account.TaxTreatment?.ToString(),
-                account.ClosedDate))]))];
+                account.ClosedDate,
+                account.StockPercentage))]))];
 
     private static IReadOnlyList<BackupAccountContributionPlan> BuildAccountContributionPlans(
         IReadOnlyList<AccountContributionPlan> plans)

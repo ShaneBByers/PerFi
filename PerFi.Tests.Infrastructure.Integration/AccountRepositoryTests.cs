@@ -162,6 +162,38 @@ public sealed class AccountRepositoryTests
     }
 
     [Fact]
+    public async Task UpdateAccountAsync_WhenAGoalNeedsTheAccountType_ReturnsFailure()
+    {
+        AccountEntity account = null!;
+        var options = await CreateSeededOptionsAsync(dbContext =>
+        {
+            var institution = SeedInstitution(dbContext);
+            account = CreateAccountEntity(institution, "Checking");
+            institution.Accounts.Add(account);
+            dbContext.Goals.Add(new GoalEntity
+            {
+                UserId = FakeCurrentUserService.DefaultUserId,
+                Name = "Buffer",
+                Measure = GoalMeasure.AccountBalance,
+                TargetAmount = 100,
+                Account = account
+            });
+            return Task.CompletedTask;
+        });
+
+        await using var dbContext = new PerFiDbContext(options);
+        var repository = new AccountRepository(dbContext, new FakeCurrentUserService());
+
+        var loan = await repository.UpdateAccountAsync(
+            new Account(account.Id, "Checking", AccountKind.Loan), account.InstitutionId);
+        var savings = await repository.UpdateAccountAsync(
+            new Account(account.Id, "Checking", AccountKind.Savings), account.InstitutionId);
+
+        Assert.True(loan.IsFailure);
+        Assert.True(savings.IsSuccess);
+    }
+
+    [Fact]
     public async Task DeleteAccountAsync_WithNoReferences_Succeeds()
     {
         int accountId = 0;

@@ -71,6 +71,7 @@ public sealed class InstitutionsControllerTests
 
         var created = Assert.IsType<CreatedAtActionResult>(result);
         Assert.Equal(nameof(InstitutionsController.Get), created.ActionName);
+        Assert.Equal(1, created.RouteValues!["id"]);
     }
 
     [Fact]

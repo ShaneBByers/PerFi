@@ -186,19 +186,24 @@
         _saving = true;
         try
         {
-            // Each changed entry is replaced with what it recorded plus the edits. The bulk cell endpoint
-            // is not used: it fails on SQL Server because it opens its own transaction.
-            foreach (var entryId in cells.Keys.Select(key => key.EntryId).Concat(_dates.Keys).Distinct().ToList())
+            // An entry whose date changes is replaced whole; other edited cells go together in one request.
+            foreach (var entryId in _dates.Keys.ToList())
             {
                 var index = data.Entries.Select(e => e.Id).ToList().IndexOf(entryId);
                 var balances = accounts.Where(a => a.Value.Recorded[index]).ToDictionary(a => a.Key, a => a.Value.Values[index]);
                 foreach (var cell in cells.Where(c => c.Key.EntryId == entryId))
                     balances[cell.Key.AccountId] = cell.Value;
 
-                var date = _dates.GetValueOrDefault(entryId, data.Entries[index].Date);
-                if (!await ApplyAsync(Snapshots.UpdateAsync(entryId, date, balances)))
+                if (!await ApplyAsync(Snapshots.UpdateAsync(entryId, _dates[entryId], balances)))
                     return;
             }
+
+            var updates = cells
+                .Where(cell => !_dates.ContainsKey(cell.Key.EntryId))
+                .Select(cell => new SnapshotCellUpdateRequest(cell.Key.EntryId, cell.Key.AccountId, cell.Value))
+                .ToList();
+            if (updates.Count > 0 && !await ApplyAsync(Snapshots.UpdateCellsAsync(updates)))
+                return;
 
             Toasts.ShowSuccess("Saved");
             CancelEdit();

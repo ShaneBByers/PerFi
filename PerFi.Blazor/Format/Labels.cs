@@ -50,8 +50,43 @@ public static class Labels
     {
         GoalMeasure.AllInvestments => "All investments",
         GoalMeasure.RetirementAccounts => "Retirement accounts",
+        GoalMeasure.HSA => "HSA",
+        GoalMeasure.Brokerage => "Brokerage",
+        GoalMeasure.Savings => "Savings",
+        GoalMeasure.AccountBalance => "Account",
+        GoalMeasure.DebtPayoff => "Debt payoff",
         _ => "Net worth"
     };
+
+    public static string Filing(FilingStatus status) => status == FilingStatus.MarriedFilingJointly ? "Married, joint" : "Single";
+
+    public static string Order(WithdrawalOrder order) => order switch
+    {
+        WithdrawalOrder.PreTaxFirst => "401k first",
+        WithdrawalOrder.TaxableFirst => "Taxable first",
+        WithdrawalOrder.Proportional => "Proportional",
+        _ => "Fill tax bracket"
+    };
+
+    public static string Conversion(RothConversionMode mode, decimal? amount, decimal bracket) => mode switch
+    {
+        RothConversionMode.FillBracket => $"Convert to {bracket:0.##}%",
+        RothConversionMode.FixedAmount => $"Convert {Fmt.Money(amount ?? 0)}",
+        _ => "No conversions"
+    };
+
+    // One line naming the choices a retirement result came from.
+    public static string Strategy(RetirementAssumptions a)
+    {
+        var parts = new List<string> { Order(a.WithdrawalOrder) };
+        if (a.WithdrawalOrder == WithdrawalOrder.FillBracket)
+            parts[0] = $"Fill {a.BracketToFillPercentage:0.##}% bracket";
+        parts.Add(Conversion(a.RothConversionMode, a.RothConversionAmount, a.BracketToFillPercentage));
+        parts.Add(Filing(a.FilingStatus));
+        parts.Add($"State {a.StateTaxPercentage:0.##}%");
+        parts.Add($"Stocks {a.StockReturnPercentage:0.##}% · bonds {a.BondReturnPercentage:0.##}%");
+        return string.Join(" · ", parts);
+    }
 
     public static string Range(string range, DateOnly? baseline) => range switch
     {

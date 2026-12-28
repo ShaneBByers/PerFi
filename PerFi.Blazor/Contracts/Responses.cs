@@ -23,7 +23,7 @@ public sealed record InstitutionIdentityResponse(int Id, string Name);
 
 public sealed record AccountResponse(
     int Id, string Name, int DisplayOrder, InstitutionIdentityResponse Institution, AccountKind Kind,
-    TaxTreatment? TaxTreatment, DateOnly? ClosedDate);
+    TaxTreatment? TaxTreatment, DateOnly? ClosedDate, decimal? StockPercentage);
 
 public sealed record InstitutionResponse(int Id, string Name, int DisplayOrder, IReadOnlyList<AccountResponse> Accounts);
 

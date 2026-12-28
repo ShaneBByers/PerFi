@@ -10,6 +10,8 @@ public sealed record Account
     public TaxTreatment? TaxTreatment { get; set; }
     // From this date the account counts as 0. Null while the account is open.
     public DateOnly? ClosedDate { get; set; }
+    // Share held in stocks now, in whole percents. Null when not entered.
+    public decimal? StockPercentage { get; set; }
 
     public Account(string name, AccountKind kind)
     {

@@ -1,5 +1,7 @@
 @inject InsightsApiClient Insights
+@inject EditApiClient Edits
 @inject IToastService Toasts
+@inject IJSRuntime JS
 
 @if (!Data.HasConfiguration)
 {
@@ -21,6 +23,7 @@ else
                 <Stat Label="Years short" Value="@Data.YearsShort.ToString()" Tone="down" />
             }
         </div>
+        <div class="small muted">@Labels.Strategy(Data.Assumptions)</div>
         @if (Data.UntaxedAccounts.Count > 0)
         {
             <div class="small warn">No tax type: <a href="settings/accounts">@string.Join(", ", Data.UntaxedAccounts)</a></div>
@@ -35,28 +38,50 @@ else
     </Card>
 
     <Card Title="What if">
-        <div class="pf-inputs">
-            <label class="input"><span class="label">Retire at</span><input inputmode="numeric" @bind="_retire" @bind:after="ApplyAsync" /></label>
-            <label class="input">
-                <span class="label">Contributions</span>
-                <select @bind="_custom" @bind:after="ApplyAsync">
-                    <option value="@false">My plan</option>
-                    <option value="@true">Custom</option>
+        <Side>
+            @if (_scenarios.Count > 0)
+            {
+                <select aria-label="Scenario" value="@_scenarioId" @onchange="SelectAsync">
+                    <option value="0">Scenario</option>
+                    @foreach (var scenario in _scenarios)
+                    {
+                        <option value="@scenario.Id">@scenario.Name</option>
+                    }
                 </select>
-            </label>
-            @if (_custom)
-            {
-                <label class="input"><span class="label">Per month</span><input inputmode="decimal" @bind="_monthly" @bind:after="ApplyAsync" /></label>
             }
-            <label class="input"><span class="label">Stop investing at</span><input inputmode="numeric" @bind="_stop" @bind:after="ApplyAsync" /></label>
-            <label class="input"><span class="label">Spending per year</span><input inputmode="decimal" placeholder="Budget" @bind="_spending" @bind:after="ApplyAsync" /></label>
-            <label class="input"><span class="label">Stocks return %</span><input inputmode="decimal" @bind="_stocks" @bind:after="ApplyAsync" /></label>
-            <label class="input"><span class="label">Bonds return %</span><input inputmode="decimal" @bind="_bonds" @bind:after="ApplyAsync" /></label>
-            @if (_applied)
-            {
-                <button type="button" @onclick="ResetAsync">Reset</button>
-            }
-        </div>
+        </Side>
+        <ChildContent>
+            <div class="pf-inputs">
+                <label class="input"><span class="label">Retire at</span><input inputmode="numeric" @bind="_retire" @bind:after="ChangedAsync" /></label>
+                <label class="input">
+                    <span class="label">Contributions</span>
+                    <select @bind="_custom" @bind:after="ChangedAsync">
+                        <option value="@false">My plan</option>
+                        <option value="@true">Custom</option>
+                    </select>
+                </label>
+                @if (_custom)
+                {
+                    <label class="input"><span class="label">Per month</span><input inputmode="decimal" @bind="_monthly" @bind:after="ChangedAsync" /></label>
+                }
+                <label class="input"><span class="label">Stop investing at</span><input inputmode="numeric" @bind="_stop" @bind:after="ChangedAsync" /></label>
+                <label class="input"><span class="label">Spending per year</span><input inputmode="decimal" placeholder="Budget" @bind="_spending" @bind:after="ChangedAsync" /></label>
+                <label class="input"><span class="label">Stocks return %</span><input inputmode="decimal" @bind="_stocks" @bind:after="ChangedAsync" /></label>
+                <label class="input"><span class="label">Bonds return %</span><input inputmode="decimal" @bind="_bonds" @bind:after="ChangedAsync" /></label>
+                @if (_applied)
+                {
+                    <button type="button" @onclick="ResetAsync">Reset</button>
+                }
+            </div>
+            <div class="pf-row wrap">
+                <label class="input"><span class="label">Name</span><input @bind="_name" @bind:event="oninput" maxlength="200" /></label>
+                <button type="button" @onclick="SaveScenarioAsync" disabled="@(string.IsNullOrWhiteSpace(_name) || _saving)">Save scenario</button>
+                @if (_scenarioId > 0)
+                {
+                    <button type="button" @onclick="DeleteScenarioAsync">Delete</button>
+                }
+            </div>
+        </ChildContent>
     </Card>
 
     @if (Data.StopInvesting is { } stop)
@@ -72,12 +97,38 @@ else
         </Card>
     }
 
+    @if (_smallest is { } smallest)
+    {
+        <Card Title="Least per year">
+            <Side>
+                <label class="pf-row"><span class="label">From age</span><input class="narrow" inputmode="numeric" @bind="_fromAge" @bind:after="LoadSmallestAsync" /></label>
+            </Side>
+            <ChildContent>
+                <div class="stats">
+                    <Stat Label="Budget" Value="@Least(smallest.Budget)" Tone="@(smallest.Budget?.YearlyAmount is null ? "warn" : null)"
+                          Sub="@Needs(smallest.Budget?.Need)" />
+                    <Stat Label="Salary" Value="@Least(smallest.Salary)" Tone="@(smallest.Salary?.YearlyAmount is null ? "warn" : null)"
+                          Sub="@Needs(smallest.Salary?.Need)" />
+                    <Stat Label="Plan" Value="@Fmt.Money(smallest.Planned)" />
+                    @if (smallest.MatchAmount is { } match)
+                    {
+                        <Stat Label="Full match" Value="@Fmt.Money(match)" />
+                    }
+                </div>
+                @if (smallest.MatchAmount is null)
+                {
+                    <a class="small" href="settings/profile">Set full match</a>
+                }
+            </ChildContent>
+        </Card>
+    }
+
     <section class="pf-card">
         <details>
             <summary><b>Year by year</b></summary>
             <div class="table-wrap scroll-y">
                 <table class="pf-table">
-                    <tr><th>Age</th><th class="num">Added</th><th class="num">Growth</th><th class="num">Withdrawn</th><th class="num">Tax</th><th class="num">Balance</th></tr>
+                    <tr><th>Age</th><th class="num">Added</th><th class="num">Growth</th><th class="num">Withdrawn</th><th class="num">Tax</th><th class="num">Penalty</th><th class="num">Balance</th></tr>
                     @foreach (var year in Data.Years)
                     {
                         <tr>
@@ -86,6 +137,7 @@ else
                             <td class="num">@Fmt.Money(year.Growth)</td>
                             <td class="num">@(year.Withdrawn > 0 ? Fmt.Money(year.Withdrawn) : Fmt.None)</td>
                             <td class="num">@(year.Tax > 0 ? Fmt.Money(year.Tax) : Fmt.None)</td>
+                            <td class="num @(year.Penalty > 0 ? "down" : null)">@(year.Penalty > 0 ? Fmt.Money(year.Penalty) : Fmt.None)</td>
                             <td class="num">@Fmt.Money(year.Balance)</td>
                         </tr>
                     }
@@ -111,8 +163,22 @@ else
     private string _stocks = string.Empty;
     private string _bonds = string.Empty;
     private int _version;
+    private IReadOnlyList<RetirementScenario> _scenarios = [];
+    private int _scenarioId;
+    private string _name = string.Empty;
+    private bool _saving;
+    private SmallestAmount? _smallest;
+    private string _fromAge = string.Empty;
 
-    protected override void OnInitialized() => Show(Initial.Inputs);
+    protected override async Task OnInitializedAsync()
+    {
+        Show(Initial.Inputs);
+        if (!Initial.HasConfiguration)
+            return;
+
+        await LoadScenariosAsync();
+        await LoadSmallestAsync();
+    }
 
     private void Show(RetirementInputs inputs)
     {
@@ -125,24 +191,49 @@ else
         _monthly = string.Empty;
     }
 
+    private async Task LoadScenariosAsync()
+    {
+        try
+        {
+            _scenarios = await Insights.GetAsync<IReadOnlyList<RetirementScenario>>("api/retirement/scenarios");
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t load scenarios.");
+        }
+    }
+
+    private async Task LoadSmallestAsync()
+    {
+        var from = int.TryParse(_fromAge, out var age) ? $"?fromAge={age}" : string.Empty;
+        try
+        {
+            _smallest = await Insights.GetAsync<SmallestAmount>($"api/retirement/smallest{from}");
+            _fromAge = _smallest.FromAge.ToString();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t calculate the least amount.");
+        }
+    }
+
+    // A stop age left at the old retirement age follows the new one.
+    private Task ChangedAsync()
+    {
+        if (TryReadAge(_retire, out var retire) && TryReadAge(_stop, out var stop)
+            && stop == Data.Inputs.RetireAge && retire != Data.Inputs.RetireAge && Data.Inputs.StopAge == Data.Inputs.RetireAge)
+            _stop = _retire;
+
+        return ApplyAsync();
+    }
+
     private async Task ApplyAsync()
     {
-        if (!TryReadAge(_retire, out var retire) || !TryReadAge(_stop, out var stop)
-            || !TryReadOptional(_monthly, out var monthly) || !TryReadOptional(_spending, out var spending)
-            || !TryReadOptional(_stocks, out var stocks) || !TryReadOptional(_bonds, out var bonds))
+        if (ReadInputs() is not { } request)
         {
             Toasts.ShowError("Check the numbers.");
             return;
         }
-
-        // A stop age left at the old retirement age follows the new one.
-        if (stop == Data.Inputs.RetireAge && retire != Data.Inputs.RetireAge && Data.Inputs.StopAge == Data.Inputs.RetireAge)
-            stop = retire;
-
-        var request = new WhatIfRequest(
-            retire, _custom ? monthly : null, stop, spending,
-            stocks == Initial.Inputs.StockReturn ? null : stocks,
-            bonds == Initial.Inputs.BondReturn ? null : bonds);
 
         var version = ++_version;
         try
@@ -160,6 +251,100 @@ else
             Toasts.ShowError("Couldn’t calculate. Check the numbers.");
         }
     }
+
+    // Null when something typed can't be read.
+    private WhatIfRequest? ReadInputs()
+    {
+        if (!TryReadAge(_retire, out var retire) || !TryReadAge(_stop, out var stop)
+            || !TryReadOptional(_monthly, out var monthly) || !TryReadOptional(_spending, out var spending)
+            || !TryReadOptional(_stocks, out var stocks) || !TryReadOptional(_bonds, out var bonds))
+            return null;
+
+        return new WhatIfRequest(
+            retire, _custom ? monthly : null, stop, spending,
+            stocks == Initial.Inputs.StockReturn ? null : stocks,
+            bonds == Initial.Inputs.BondReturn ? null : bonds);
+    }
+
+    private async Task SelectAsync(ChangeEventArgs args)
+    {
+        _scenarioId = int.TryParse(args.Value?.ToString(), out var id) ? id : 0;
+        if (_scenarios.FirstOrDefault(s => s.Id == _scenarioId) is not { } scenario)
+        {
+            _name = string.Empty;
+            ResetAsync();
+            return;
+        }
+
+        _name = scenario.Name;
+        Show(Initial.Inputs);
+        _retire = (scenario.RetireAge ?? Initial.Inputs.RetireAge).ToString();
+        _stop = scenario.StopAge?.ToString() ?? _retire;
+        _custom = scenario.MonthlyAmount is not null;
+        _monthly = scenario.MonthlyAmount is { } monthly ? Fmt.Number(monthly) : string.Empty;
+        _spending = scenario.Spending is { } spending ? Fmt.Number(spending) : string.Empty;
+        if (scenario.StockReturn is { } stocks)
+            _stocks = Fmt.Number(stocks);
+        if (scenario.BondReturn is { } bonds)
+            _bonds = Fmt.Number(bonds);
+
+        await ApplyAsync();
+    }
+
+    // Saving under the selected scenario's name updates it; a new name adds one.
+    private async Task SaveScenarioAsync()
+    {
+        if (ReadInputs() is not { } inputs)
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        var name = _name.Trim();
+        var existing = _scenarios.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        // Only what differs from the plan is kept, so the rest keeps following it.
+        var scenario = new RetirementScenario(
+            existing?.Id ?? 0, name,
+            inputs.RetireAge == Initial.Inputs.RetireAge ? null : inputs.RetireAge,
+            inputs.StopAge == inputs.RetireAge ? null : inputs.StopAge,
+            inputs.MonthlyAmount, inputs.Spending, inputs.StockReturn, inputs.BondReturn);
+
+        _saving = true;
+        var result = existing is null
+            ? await Edits.PostAsync("api/retirement/scenarios", scenario)
+            : await Edits.PutAsync($"api/retirement/scenarios/{existing.Id}", scenario);
+        _saving = false;
+
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        Toasts.ShowSuccess("Saved.");
+        await LoadScenariosAsync();
+        _scenarioId = _scenarios.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
+    }
+
+    private async Task DeleteScenarioAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {_name}?"))
+            return;
+
+        var result = await Edits.DeleteAsync($"api/retirement/scenarios/{_scenarioId}");
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        _scenarioId = 0;
+        _name = string.Empty;
+        await LoadScenariosAsync();
+    }
+
+    private static string Least(SmallestTarget? target)
+        => target is null ? Fmt.None : target.YearlyAmount is { } amount ? Fmt.Money(amount) : "Not possible";
 
     private void ResetAsync()
     {

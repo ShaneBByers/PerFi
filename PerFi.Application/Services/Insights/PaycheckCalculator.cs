@@ -39,7 +39,8 @@ internal static class PaycheckCalculator
                     [.. contributions.Select(c => new PaycheckContribution(
                         c.Id, c.AccountId, accounts[c.AccountId].Name, accounts[c.AccountId].Kind, c.Contributor, c.Amount,
                         PlanDifference(data, p, c),
-                        accounts[c.AccountId].TaxTreatment == TaxTreatment.Roth))]);
+                        accounts[c.AccountId].TaxTreatment == TaxTreatment.Roth, c.Date))],
+                    Linkable(data, p, accounts));
             })
             .ToList();
 
@@ -47,6 +48,19 @@ internal static class PaycheckCalculator
 
         return new PaycheckYear(year, years, paychecks, total, total.Gross > 0 ? total.Taxes / total.Gross * 100 : null);
     }
+
+    // Days either side of the pay date in which a one-off contribution is offered.
+    private const int LinkDays = 15;
+
+    private static List<ContributionEntry> Linkable(
+        FinanceData data, Paycheck paycheck, IReadOnlyDictionary<int, LedgerAccount> accounts)
+        => [.. data.Contributions
+            .Where(c => c.PaycheckId is null && accounts.ContainsKey(c.AccountId)
+                && Math.Abs(c.Date.DayNumber - paycheck.PayDate.DayNumber) <= LinkDays)
+            .OrderBy(c => c.Date)
+            .ThenBy(c => c.Id)
+            .Select(c => new ContributionEntry(c.Id, c.Date, c.Amount, c.Contributor, c.AccountId,
+                accounts[c.AccountId].Name, accounts[c.AccountId].Kind))];
 
     private static PaycheckBreakdown Breakdown(
         Paycheck paycheck,

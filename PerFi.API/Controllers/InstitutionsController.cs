@@ -62,7 +62,7 @@ public class InstitutionsController(
                 Detail = result.Error
             });
 
-        return CreatedAtAction(nameof(Get), new { id = result.Value }, null);
+        return CreatedAtAction(nameof(Get), new { id = result.Value!.Id }, null);
     }
 
     [HttpPut("{id}")]

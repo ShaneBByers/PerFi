@@ -7,21 +7,21 @@
 <div class="pf-head"><h1>Retirement</h1></div>
 
 <Tabs Base="retirement" Current="@Current"
-      Items="@([new("overview", "Overview"), new("age", "Retire age", true), new("budget", "Budget"), new("withdrawals", "Withdrawals", true), new("simulations", "Simulations", true), new("allocation", "Allocation")])" />
+      Items="@([new("overview", "Overview"), new("age", "Retire age"), new("budget", "Budget"), new("withdrawals", "Withdrawals"), new("simulations", "Simulations"), new("allocation", "Allocation")])" />
 
 @switch (Current)
 {
     case "age":
-        <Card Title="Retire age" Planned="true" />
+        <RetireAgeView />
         break;
     case "budget":
         <BudgetView />
         break;
     case "withdrawals":
-        <Card Title="Withdrawals" Planned="true" />
+        <WithdrawalsView />
         break;
     case "simulations":
-        <Card Title="Monte Carlo" Planned="true" />
+        <SimulationsView />
         break;
     case "allocation":
         <AllocationView />

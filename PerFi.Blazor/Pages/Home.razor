@@ -82,6 +82,10 @@
                 <Line Label="Stop investing · budget" Value="@(data.Retirement.BudgetStopAge is { } budget ? $"Age {budget}" : Fmt.None)" />
                 <Line Label="Stop investing · salary" Value="@(data.Retirement.SalaryStopAge is { } salary ? $"Age {salary}" : Fmt.None)" />
             }
+            @if (data.Retirement.Rebalance)
+            {
+                <a class="warn small" href="retirement/allocation">Rebalance</a>
+            }
         </Card>
     </div>
 </Loader>

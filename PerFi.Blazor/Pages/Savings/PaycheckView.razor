@@ -1,5 +1,6 @@
 @inject InsightsApiClient Insights
 @inject EditApiClient Edits
+@inject IAccountsApiClient AccountsApi
 @inject IToastService Toasts
 @inject IJSRuntime JS
 
@@ -58,22 +59,88 @@
                 @if (_gross is null)
                 {
                     <div class="pf-row wrap">
-                        <button type="button" class="small-button" @onclick="() => StartEdit(pay)">Edit</button>
+                        <button type="button" class="small-button" @onclick="() => StartEditAsync(pay)">Edit</button>
                         <button type="button" class="small-button" @onclick="() => DeleteAsync(pay)">Delete</button>
                     </div>
                 }
                 else
                 {
                     <div class="pf-inputs">
+                        <label class="input"><span class="label">Pay date</span><input type="date" @bind="_payDate" /></label>
+                        <label class="input"><span class="label">Type</span>
+                            <select @bind="_type">
+                                @foreach (var type in Enum.GetValues<PaycheckType>())
+                                {
+                                    <option value="@type">@Labels.Paycheck(type)</option>
+                                }
+                            </select>
+                        </label>
                         <label class="input"><span class="label">Gross</span><input inputmode="decimal" @bind="_gross" /></label>
                         @foreach (var type in Enum.GetValues<DeductionType>())
                         {
                             <label class="input"><span class="label">@Labels.Deduction(type)</span><input inputmode="decimal" value="@_deductions.GetValueOrDefault(type)" @oninput="args => _deductions[type] = args.Value?.ToString() ?? string.Empty" /></label>
                         }
-                        <div class="pf-row">
-                            <button type="button" @onclick="() => _gross = null">Cancel</button>
-                            <button type="button" class="primary" @onclick="() => SaveAsync(pay)" disabled="@_saving">Save</button>
+                    </div>
+
+                    @foreach (var row in _linked)
+                    {
+                        <div class="contrib editing" @key="row">
+                            <span>
+                                @row.Label
+                                @if (row.Date is { } date && date != pay.PayDate)
+                                {
+                                    <span class="small muted">@Fmt.Date(date)</span>
+                                }
+                            </span>
+                            <input inputmode="decimal" aria-label="@row.Label contribution" @bind="row.Amount" />
+                            <span>
+                                @if (row.Id is not null)
+                                {
+                                    <button type="button" class="small-button" @onclick="() => Unlink(row)">Unlink</button>
+                                }
+                                <button type="button" class="small-button" @onclick="() => _linked.Remove(row)">Remove</button>
+                            </span>
                         </div>
+                    }
+
+                    <div class="pf-inputs">
+                        <label class="input"><span class="label">Account</span>
+                            <select @bind="_addAccountId">
+                                @foreach (var account in _accounts)
+                                {
+                                    <option value="@account.Id">@account.Name</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="input"><span class="label">By</span>
+                            <select @bind="_addContributor">
+                                @foreach (var contributor in Enum.GetValues<ContributionContributorType>())
+                                {
+                                    <option value="@contributor">@Labels.Contributor(contributor)</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="input"><span class="label">Amount</span><input inputmode="decimal" @bind="_addAmount" /></label>
+                        <button type="button" @onclick="Add">Add</button>
+                    </div>
+
+                    @if (_linkable.Count > 0)
+                    {
+                        <details class="quiet">
+                            <summary>Link (@_linkable.Count)</summary>
+                            @foreach (var entry in _linkable)
+                            {
+                                <div class="pf-row wrap" @key="entry.Id">
+                                    <span class="small">@Fmt.Date(entry.Date) · @Label(entry.AccountName, entry.Contributor) · @Fmt.Money(entry.Amount)</span>
+                                    <button type="button" class="small-button" @onclick="() => Link(entry)">Link</button>
+                                </div>
+                            }
+                        </details>
+                    }
+
+                    <div class="pf-row">
+                        <button type="button" @onclick="() => _gross = null">Cancel</button>
+                        <button type="button" class="primary" @onclick="() => SaveAsync(pay)" disabled="@_saving">Save</button>
                     </div>
                 }
             </ChildContent>
@@ -102,10 +169,30 @@
     [Parameter]
     public EventCallback<PaycheckYear> Loaded { get; set; }
 
+    private sealed class LinkedRow
+    {
+        public int? Id { get; init; }
+        public required int AccountId { get; init; }
+        public required string Label { get; init; }
+        public required ContributionContributorType Contributor { get; init; }
+        // Null for a new one, which takes the pay date.
+        public DateOnly? Date { get; init; }
+        public required string Amount { get; set; }
+    }
+
     private Loader<PaycheckYear> _loader = default!;
     private int? _selected;
     private string? _gross;
+    private DateOnly _payDate;
+    private PaycheckType _type;
     private readonly Dictionary<DeductionType, string> _deductions = [];
+    private List<LinkedRow> _linked = [];
+    private List<ContributionEntry> _linkable = [];
+    private readonly List<int> _unlinked = [];
+    private IReadOnlyList<AccountResponse> _accounts = [];
+    private int _addAccountId;
+    private ContributionContributorType _addContributor;
+    private string _addAmount = string.Empty;
     private bool _saving;
 
     private async Task<PaycheckYear> Load()
@@ -138,12 +225,83 @@
         </div>
     };
 
-    private void StartEdit(PaycheckSummary pay)
+    private static string Label(string accountName, ContributionContributorType contributor)
+        => contributor == ContributionContributorType.Self ? accountName : $"{accountName} {Labels.Contributor(contributor)}";
+
+    private async Task StartEditAsync(PaycheckSummary pay)
     {
+        try
+        {
+            if (_accounts.Count == 0)
+                _accounts = await AccountsApi.GetAllAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t load accounts.");
+            return;
+        }
+
         _gross = Fmt.Number(pay.Breakdown.Gross);
+        _payDate = pay.PayDate;
+        _type = pay.Type;
         _deductions.Clear();
         foreach (var deduction in pay.Deductions)
             _deductions[deduction.Type] = Fmt.Number(deduction.Amount);
+
+        _linked = [.. pay.Contributions.Select(c => new LinkedRow
+        {
+            Id = c.Id,
+            AccountId = c.AccountId,
+            Label = Label(c.AccountName, c.Contributor),
+            Contributor = c.Contributor,
+            Date = c.Date,
+            Amount = Fmt.Number(c.Amount)
+        })];
+        _linkable = [.. pay.Linkable];
+        _unlinked.Clear();
+        _addAccountId = _accounts.Count > 0 ? _accounts[0].Id : 0;
+        _addAmount = string.Empty;
+    }
+
+    private void Add()
+    {
+        var account = _accounts.FirstOrDefault(a => a.Id == _addAccountId);
+        if (account is null || !Fmt.TryReadAmount(_addAmount, out var amount) || amount == 0)
+        {
+            Toasts.ShowError("Check the amount.");
+            return;
+        }
+
+        _linked.Add(new LinkedRow
+        {
+            AccountId = account.Id,
+            Label = Label(account.Name, _addContributor),
+            Contributor = _addContributor,
+            Amount = Fmt.Number(amount)
+        });
+        _addAmount = string.Empty;
+    }
+
+    private void Link(ContributionEntry entry)
+    {
+        _linkable.Remove(entry);
+        _unlinked.Remove(entry.Id);
+        _linked.Add(new LinkedRow
+        {
+            Id = entry.Id,
+            AccountId = entry.AccountId,
+            Label = Label(entry.AccountName, entry.Contributor),
+            Contributor = entry.Contributor,
+            Date = entry.Date,
+            Amount = Fmt.Number(entry.Amount)
+        });
+    }
+
+    private void Unlink(LinkedRow row)
+    {
+        _linked.Remove(row);
+        if (row.Id is { } id)
+            _unlinked.Add(id);
     }
 
     private async Task SaveAsync(PaycheckSummary pay)
@@ -169,9 +327,29 @@
             deductions.Add(new PaycheckDeduction(type, amount));
         }
 
+        var contributions = new List<PaycheckContributionRequest>();
+        foreach (var row in _linked)
+        {
+            if (!Fmt.TryReadAmount(row.Amount, out var amount))
+            {
+                Toasts.ShowError("Check the numbers.");
+                return;
+            }
+
+            // Ones dated on the old pay date follow the new one.
+            var date = row.Date == pay.PayDate ? null : row.Date;
+            contributions.Add(new PaycheckContributionRequest(row.AccountId, row.Contributor, amount, date, row.Id));
+        }
+
         _saving = true;
-        var result = await Edits.PutAsync($"api/paychecks/{pay.Id}", new SavePaycheckRequest(pay.PayDate, pay.Type, gross, deductions));
+        var result = await Edits.PutAsync($"api/paychecks/{pay.Id}",
+            new SavePaycheckRequest(_payDate, _type, gross, deductions, contributions, _unlinked));
         _saving = false;
+
+        // A date in another year moves the paycheck to that year's list.
+        if (result.IsSuccess && _payDate.Year != pay.PayDate.Year)
+            Toasts.ShowSuccess($"Moved to {_payDate.Year}.");
+
         await FinishAsync(result);
     }
 

@@ -10,4 +10,6 @@ public class GoalEntity
     public GoalMeasure Measure { get; set; }
     public decimal TargetAmount { get; set; }
     public DateOnly? TargetDate { get; set; }
+    public int? AccountId { get; set; }
+    public AccountEntity? Account { get; set; }
 }

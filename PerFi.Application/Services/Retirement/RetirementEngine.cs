@@ -2,63 +2,44 @@ using PerFi.Domain.Entities;
 
 namespace PerFi.Application.Services.Retirement;
 
-// How withdrawals are taxed. Roth and HSA money both come out tax-free here.
-internal enum Pot
-{
-    PreTax,
-    TaxFree,
-    Taxable
-}
-
-internal sealed record PotAmounts(decimal PreTax, decimal TaxFree, decimal Taxable)
-{
-    public static readonly PotAmounts Zero = new(0, 0, 0);
-
-    public decimal Total => PreTax + TaxFree + Taxable;
-
-    public static PotAmounts Of(Pot pot, decimal amount) => pot switch
-    {
-        Pot.PreTax => new(amount, 0, 0),
-        Pot.TaxFree => new(0, amount, 0),
-        _ => new(0, 0, amount)
-    };
-
-    public static PotAmounts operator +(PotAmounts a, PotAmounts b) => new(a.PreTax + b.PreTax, a.TaxFree + b.TaxFree, a.Taxable + b.Taxable);
-
-    public PotAmounts Scale(decimal factor) => new(PreTax * factor, TaxFree * factor, Taxable * factor);
-}
-
 // Everything is in today's dollars and returns are after inflation.
+// Assumptions carry the returns, Social Security, tax rules and withdrawal strategy used.
 internal sealed record EnginePlan(
     DateOnly Today,
     DateOnly BirthDate,
     int RetirementAge,
     int PlanToAge,
     int StopAge,
-    decimal StockReturnPercentage,
-    decimal BondReturnPercentage,
     IReadOnlyList<AllocationStep> Allocation,
-    decimal SocialSecurityAnnualAmount,
-    int SocialSecurityStartAge,
-    decimal WithdrawalRatePercentage,
-    PotAmounts Balances,
+    RetirementAssumptions Assumptions,
+    Pots Balances,
     // Contributions dated after the first date and on or before the second.
-    Func<DateOnly, DateOnly, PotAmounts> Contributions,
+    Func<DateOnly, DateOnly, Additions> Contributions,
     // Yearly after-tax spending at an age. Zero withdraws the withdrawal rate instead.
-    Func<int, decimal> Spending);
+    Func<int, double> Spending)
+{
+    // Share of spending dropped in a year that follows a losing one.
+    public double DownYearCut { get; init; }
+}
+
+// One year ending on a birthday. The first runs from today, so it may be a part year.
+internal sealed record EnginePeriod(int Age, DateOnly Start, DateOnly End, double Fraction, Additions Added, double Spending);
 
 // Age is the age during the year; Balance is at its end.
 internal sealed record EngineYear(
-    int Age, DateOnly Start, DateOnly End, decimal Added, decimal Growth, decimal Withdrawn, decimal Tax,
-    decimal Short, decimal Balance);
+    int Age, DateOnly Start, DateOnly End, double Added, double Growth, Flows Flows, double Balance)
+{
+    public double Withdrawn => Flows.Withdrawn;
+    public double Tax => Flows.Tax;
+    public double Penalty => Flows.Penalty;
+    public double Short => Flows.Short;
+    public bool UnderBudget => Flows.Short > 1;
+}
 
-internal sealed record EngineResult(IReadOnlyList<EngineYear> Years, PotAmounts AtRetirement);
+internal sealed record EngineResult(IReadOnlyList<EngineYear> Years, Pots AtRetirement);
 
 internal static class RetirementEngine
 {
-    // Half of each taxable withdrawal is treated as gain.
-    private const decimal GainShare = 0.5m;
-
     public static int AgeOn(DateOnly birthDate, DateOnly date)
     {
         var age = date.Year - birthDate.Year;
@@ -81,82 +62,90 @@ internal static class RetirementEngine
         return share * stocks + (1 - share) * bonds;
     }
 
-    public static decimal TaxOn(decimal gross, PotAmounts mix, decimal socialSecurity = 0)
+    public static IReadOnlyList<EnginePeriod> Periods(EnginePlan plan)
     {
-        var total = mix.Total;
-        var preTax = total > 0 ? gross * mix.PreTax / total : gross;
-        var taxable = total > 0 ? gross * mix.Taxable / total : 0;
-        return FederalTax.Tax(preTax, taxable * GainShare, socialSecurity);
-    }
-
-    // The withdrawal before tax that leaves the given amount after tax, drawn pro rata from the mix.
-    public static decimal BeforeTax(decimal afterTax, PotAmounts mix, decimal socialSecurity = 0)
-    {
-        var gross = Math.Max(0, afterTax - socialSecurity);
-        for (var i = 0; i < 100; i++)
-        {
-            var next = Math.Max(0, afterTax - socialSecurity + TaxOn(gross, mix, socialSecurity));
-            if (Math.Abs(next - gross) < 0.005m)
-                return next;
-            gross = next;
-        }
-
-        return gross;
-    }
-
-    public static EngineResult Run(EnginePlan plan)
-    {
-        var pots = plan.Balances;
-        var years = new List<EngineYear>();
-        PotAmounts? atRetirement = null;
+        var periods = new List<EnginePeriod>();
         var start = plan.Today;
         var last = Math.Max(plan.PlanToAge, plan.RetirementAge + 1);
 
         for (var age = AgeOn(plan.BirthDate, plan.Today); age < last; age++)
         {
             var end = plan.BirthDate.AddYears(age + 1);
-            // The first year runs from today to the next birthday; the rest are whole years.
-            var fraction = start == plan.BirthDate.AddYears(age) ? 1m : (end.DayNumber - start.DayNumber) / 365.25m;
-            var retired = age >= plan.RetirementAge;
-            if (retired)
-                atRetirement ??= pots;
-
-            var before = pots.Total;
-            var rate = ReturnAt(plan.Allocation, plan.StockReturnPercentage, plan.BondReturnPercentage, age);
-            pots = pots.Scale(fraction == 1m ? 1 + rate / 100 : (decimal)Math.Pow(1 + (double)rate / 100, (double)fraction));
-            var growth = pots.Total - before;
-
-            decimal added = 0, withdrawn = 0, tax = 0, shortfall = 0;
-
-            if (!retired)
-            {
-                if (age < plan.StopAge)
-                {
-                    var contributions = plan.Contributions(start, end);
-                    added = contributions.Total;
-                    pots += contributions;
-                }
-            }
-            else
-            {
-                var benefit = age >= plan.SocialSecurityStartAge ? plan.SocialSecurityAnnualAmount : 0;
-                var spending = plan.Spending(age);
-                var gross = spending > 0
-                    ? BeforeTax(spending, pots, benefit)
-                    : atRetirement!.Total * plan.WithdrawalRatePercentage / 100;
-
-                tax = TaxOn(gross, pots, benefit) * fraction;
-                var wanted = gross * fraction;
-                withdrawn = Math.Min(wanted, pots.Total);
-                shortfall = wanted - withdrawn;
-                if (pots.Total > 0)
-                    pots = pots.Scale(1 - withdrawn / pots.Total);
-            }
-
-            years.Add(new EngineYear(age, start, end, added, growth, withdrawn, tax, shortfall, pots.Total));
+            var fraction = start == plan.BirthDate.AddYears(age) ? 1 : (end.DayNumber - start.DayNumber) / 365.25;
+            var saving = age < plan.RetirementAge && age < plan.StopAge;
+            periods.Add(new EnginePeriod(age, start, end, fraction,
+                saving ? plan.Contributions(start, end) : default,
+                age < plan.RetirementAge ? 0 : plan.Spending(age)));
             start = end;
         }
 
+        return periods;
+    }
+
+    // Yearly returns as fractions, blended by the allocation step for each age.
+    public static double[] Returns(EnginePlan plan, IReadOnlyList<EnginePeriod> periods)
+        => [.. periods.Select(p => (double)ReturnAt(plan.Allocation, plan.Assumptions.StockReturnPercentage,
+            plan.Assumptions.BondReturnPercentage, p.Age) / 100)];
+
+    public static EngineResult Run(EnginePlan plan)
+    {
+        var periods = Periods(plan);
+        return Simulate(plan, periods, Returns(plan, periods));
+    }
+
+    public static EngineResult Simulate(EnginePlan plan, IReadOnlyList<EnginePeriod> periods, IReadOnlyList<double> returns)
+    {
+        var pots = plan.Balances.Clone();
+        var years = new EngineYear[periods.Count];
+        Pots? atRetirement = null;
+        var previousReturn = 0d;
+
+        for (var i = 0; i < periods.Count; i++)
+        {
+            var period = periods[i];
+            var retired = period.Age >= plan.RetirementAge;
+            if (retired && atRetirement is null)
+            {
+                atRetirement = pots.Clone();
+                if (!Withdrawals.RuleOf55Applies(plan.RetirementAge))
+                    pots.MoveCurrent401kToPreTax();
+            }
+
+            var before = pots.Total;
+            var rate = returns[i];
+            pots.Grow(period.Fraction == 1 ? 1 + rate : Math.Pow(1 + rate, period.Fraction));
+            var growth = pots.Total - before;
+
+            double added = 0;
+            Flows flows = default;
+
+            if (!retired)
+            {
+                added = period.Added.Total;
+                pots.Add(period.Added);
+            }
+            else
+            {
+                var cut = previousReturn < 0 ? 1 - plan.DownYearCut : 1;
+                var spending = period.Spending * cut;
+                var gross = spending > 0 ? 0 : atRetirement!.Total * (double)plan.Assumptions.WithdrawalRatePercentage / 100 * cut;
+                flows = Withdrawals.Take(plan, pots, period.Age, spending, gross, period.Fraction, convert: true);
+            }
+
+            previousReturn = rate;
+            years[i] = new EngineYear(period.Age, period.Start, period.End, added, growth, flows, pots.Total);
+        }
+
         return new EngineResult(years, atRetirement ?? pots);
+    }
+
+    // The first retired year taken from these pots, without conversions. Used to size targets.
+    public static Flows FirstYear(EnginePlan plan, Pots pots, double spending, double gross)
+    {
+        var copy = pots.Clone();
+        if (!Withdrawals.RuleOf55Applies(plan.RetirementAge))
+            copy.MoveCurrent401kToPreTax();
+
+        return Withdrawals.Take(plan, copy, plan.RetirementAge, spending, gross, 1, convert: false);
     }
 }

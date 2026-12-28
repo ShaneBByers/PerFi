@@ -1,0 +1,74 @@
+@using PerFi.Blazor.Components.Charts
+@inject InsightsApiClient Insights
+
+<Loader T="RetireAgeComparison" Load="Load" Context="data">
+    @if (data.Options.Count == 0)
+    {
+        <Card Title="Profile needed">
+            <a href="settings/profile">Settings</a>
+        </Card>
+    }
+    else
+    {
+        <Card Title="Retire age">
+            <Side><span class="small muted">today’s dollars</span></Side>
+            <ChildContent>
+                <div class="small muted">@Labels.Strategy(data.Assumptions)</div>
+                <div class="table-wrap">
+                    <table class="pf-table compare">
+                        <tr>
+                            <th></th>
+                            @foreach (var option in data.Options)
+                            {
+                                <th class="num @Highlight(option)">@option.Age</th>
+                            }
+                        </tr>
+                        @Row(data, "Invested", o => Fmt.Short(o.Invested))
+                        @Row(data, $"Income at {Fmt.Number(data.Assumptions.WithdrawalRatePercentage)}%", o => Fmt.Money(o.Income))
+                        @Row(data, "Salary then", o => Fmt.Money(o.Salary))
+                        @Row(data, "Income vs salary", o => o.IncomeVsSalary is { } share ? $"{Math.Round(share)}%" : Fmt.None)
+                        @Row(data, "Rule of 55", o => o.RuleOf55 ? "Yes" : "No")
+                        @Row(data, "Years to 59½", o => Fmt.Number(o.YearsToFiftyNineAndAHalf))
+                        @Row(data, "Reachable", o => Fmt.Short(o.Reachable))
+                        @Row(data, "Needed to 59½", o => Fmt.Short(o.Needed))
+                        @Row(data, "Covered", o => o.Needed == 0 ? Fmt.None : o.Margin >= 0 ? "Yes" : $"Short {Fmt.Short(-o.Margin)}",
+                            o => o.Needed == 0 ? null : o.Margin >= 0 ? "up" : "down")
+                        @Row(data, "Penalties", o => o.Penalties > 0 ? Fmt.Short(o.Penalties) : Fmt.None,
+                            o => o.Penalties > 0 ? "down" : null)
+                        @Row(data, "Years under budget", o => o.YearsShort.ToString(), o => o.YearsShort > 0 ? "down" : null)
+                    </table>
+                </div>
+            </ChildContent>
+        </Card>
+
+        <Card Title="Reachable without penalty">
+            <BarChart Label="Money reachable without penalty by retirement age" TotalName="Total" Height="240"
+                      Series="@([new("Taxable", "var(--investing)"), new("Roth contributions", "var(--you)"), new("401k", "var(--retirement)")])"
+                      Columns="Columns(data)" />
+        </Card>
+    }
+</Loader>
+
+@code {
+    private Task<RetireAgeComparison> Load() => Insights.GetAsync<RetireAgeComparison>("api/retirement/ages");
+
+    private static string? Highlight(RetireAgeOption option) => option.IsPlan ? "current" : null;
+
+    private static RenderFragment Row(
+        RetireAgeComparison data, string label, Func<RetireAgeOption, string> value,
+        Func<RetireAgeOption, string?>? tone = null) => __builder =>
+    {
+        <tr>
+            <td>@label</td>
+            @foreach (var option in data.Options)
+            {
+                <td class="num @Highlight(option) @tone?.Invoke(option)">@value(option)</td>
+            }
+        </tr>
+    };
+
+    private static IReadOnlyList<ChartColumn> Columns(RetireAgeComparison data)
+        => [.. data.Options.Select(o => new ChartColumn(
+            o.Age.ToString(), $"Retire at {o.Age}", [o.ReachableTaxable, o.ReachableRoth, o.Reachable401k],
+            [("Needed to 59½", Fmt.Money(o.Needed))]))];
+}

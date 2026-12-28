@@ -14,6 +14,9 @@ internal static class LookupConfiguration
         modelBuilder.Lookup<GoalMeasure>("GoalMeasures");
         modelBuilder.Lookup<PaycheckType>("PaycheckTypes");
         modelBuilder.Lookup<DeductionType>("DeductionTypes");
+        modelBuilder.Lookup<FilingStatus>("FilingStatuses");
+        modelBuilder.Lookup<WithdrawalOrder>("WithdrawalOrders");
+        modelBuilder.Lookup<RothConversionMode>("RothConversionModes");
         modelBuilder.Lookup<AccountKind>("AccountKinds", kind => kind switch
         {
             AccountKind.Plan401k => "401k",

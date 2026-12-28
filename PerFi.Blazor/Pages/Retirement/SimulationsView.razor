@@ -1,0 +1,251 @@
+@using PerFi.Blazor.Components.Charts
+@inject InsightsApiClient Insights
+@inject IToastService Toasts
+
+<Loader T="RetirementSettings" Load="LoadAsync" Context="_">
+    <Card Title="Inputs">
+        <div class="pf-inputs" @oninput="Changed" @onchange="Changed">
+            <label class="input"><span class="label">Runs</span><input inputmode="numeric" @bind="_runs" /></label>
+            <label class="input"><span class="label">Retire at</span><input inputmode="numeric" placeholder="Plan" @bind="_retire" /></label>
+            <label class="input"><span class="label">Plan to age</span><input inputmode="numeric" @bind="_planTo" /></label>
+            <label class="input"><span class="label">Spending per year</span><input inputmode="decimal" placeholder="Budget" @bind="_spending" /></label>
+            <label class="input"><span class="label">Stocks %</span><input inputmode="decimal" placeholder="Allocation plan" @bind="_share" /></label>
+            <label class="input"><span class="label">Stocks return %</span><input inputmode="decimal" @bind="_stocks" /></label>
+            <label class="input"><span class="label">Bonds return %</span><input inputmode="decimal" @bind="_bonds" /></label>
+            <label class="input"><span class="label">Stocks volatility %</span><input inputmode="decimal" @bind="_stockVolatility" /></label>
+            <label class="input"><span class="label">Bonds volatility %</span><input inputmode="decimal" @bind="_bondVolatility" /></label>
+            <label class="input"><span class="label">Social Security per year</span><input inputmode="decimal" @bind="_benefit" /></label>
+            <label class="input"><span class="label">Social Security from</span><input inputmode="numeric" @bind="_benefitAge" /></label>
+            <label class="input"><span class="label">Order</span>
+                <select @bind="_order">
+                    @foreach (var order in Enum.GetValues<WithdrawalOrder>())
+                    {
+                        <option value="@order">@Labels.Order(order)</option>
+                    }
+                </select>
+            </label>
+            <label class="input"><span class="label">Bracket to fill</span>
+                <select @bind="_bracket">
+                    @foreach (var rate in Brackets)
+                    {
+                        <option value="@rate">@rate%</option>
+                    }
+                </select>
+            </label>
+            <label class="input"><span class="label">Roth conversion</span>
+                <select @bind="_conversion">
+                    <option value="@RothConversionMode.None">None</option>
+                    <option value="@RothConversionMode.FillBracket">Fill bracket</option>
+                    <option value="@RothConversionMode.FixedAmount">Yearly amount</option>
+                </select>
+            </label>
+            @if (_conversion == RothConversionMode.FixedAmount)
+            {
+                <label class="input"><span class="label">Amount</span><input inputmode="decimal" @bind="_amount" /></label>
+            }
+            <label class="input"><span class="label"><input type="checkbox" @bind="_crash" /> Crash in first year %</span>
+                <input inputmode="decimal" disabled="@(!_crash)" @bind="_crashSize" />
+            </label>
+            <label class="input"><span class="label"><input type="checkbox" @bind="_cut" /> Spend less after a down year %</span>
+                <input inputmode="decimal" disabled="@(!_cut)" @bind="_cutSize" />
+            </label>
+        </div>
+        <div class="pf-row wrap">
+            <button type="button" class="primary" @onclick="CalculateAsync" disabled="@_running">@(_running ? "Calculating…" : "Calculate")</button>
+            @if (_outdated && _result is not null)
+            {
+                <span class="pf-badge plan">Inputs changed</span>
+            }
+        </div>
+    </Card>
+
+    @if (_result is { Runs: 0 })
+    {
+        <Card Title="Profile needed">
+            <a href="settings/profile">Settings</a>
+        </Card>
+    }
+    else if (_result is { } result)
+    {
+        <div class="stack @(_outdated ? "stale" : null)">
+            <section class="pf-card">
+                <div class="stats">
+                    <Stat Label="Success" Value="@($"{Math.Round(result.SuccessRate, 1)}%")" Tone="@Tone(result.SuccessRate)"
+                          Sub="@($"{result.Runs:N0} runs")" />
+                    <Stat Label="10th percentile" Value="@Fmt.Short(result.Ending10)" />
+                    <Stat Label="50th percentile" Value="@Fmt.Short(result.Ending50)" />
+                    <Stat Label="90th percentile" Value="@Fmt.Short(result.Ending90)" />
+                </div>
+                <div class="small muted">Retire at @result.RetireAge · @Labels.Strategy(result.Assumptions)</div>
+            </section>
+
+            <Card Title="Balance by age">
+                <Side><span class="small muted">today’s dollars</span></Side>
+                <ChildContent>
+                    <SeriesChart Label="Balance percentiles by age" FromZero="true" Height="260"
+                                 Labels="@([.. result.ByAge.Select(p => p.Age.ToString())])"
+                                 Titles="@([.. result.ByAge.Select(p => $"Age {p.Age}")])"
+                                 Series="Lines(result)" />
+                </ChildContent>
+            </Card>
+
+            <Card Title="Orders">
+                <table class="pf-table">
+                    <tr><th>Order</th><th class="num">Success</th><th class="num">Median left</th></tr>
+                    @foreach (var order in result.Orders)
+                    {
+                        <tr class="@(order.Order == result.Assumptions.WithdrawalOrder ? "current" : null)">
+                            <td>@Labels.Order(order.Order)</td>
+                            <td class="num">@($"{Math.Round(order.SuccessRate, 1)}%")</td>
+                            <td class="num">@Fmt.Money(order.Median)</td>
+                        </tr>
+                    }
+                </table>
+            </Card>
+
+            <Card Title="One run">
+                <Side>
+                    <Segmented Label="Percentile" Value="@_percentile.ToString()" ValueChanged="value => _percentile = int.Parse(value)"
+                               Options="@([("10", "10th"), ("50", "50th"), ("90", "90th")])" />
+                </Side>
+                <ChildContent>
+                    <div class="table-wrap scroll-y">
+                        <table class="pf-table">
+                            <tr><th>Age</th><th class="num">Return</th><th class="num">Withdrawn</th><th class="num">Tax</th><th class="num">Short</th><th class="num">Balance</th></tr>
+                            @foreach (var year in result.Examples.First(e => e.Percentile == _percentile).Years)
+                            {
+                                <tr>
+                                    <td>@year.Age</td>
+                                    <td class="num @Fmt.Tone(year.Return)">@($"{year.Return}%")</td>
+                                    <td class="num">@(year.Withdrawn > 0 ? Fmt.Money(year.Withdrawn) : Fmt.None)</td>
+                                    <td class="num">@(year.Tax > 0 ? Fmt.Money(year.Tax) : Fmt.None)</td>
+                                    <td class="num @(year.Short > 1 ? "down" : null)">@(year.Short > 1 ? Fmt.Money(year.Short) : Fmt.None)</td>
+                                    <td class="num">@Fmt.Money(year.Balance)</td>
+                                </tr>
+                            }
+                        </table>
+                    </div>
+                </ChildContent>
+            </Card>
+        </div>
+    }
+</Loader>
+
+@code {
+    private static readonly int[] Brackets = [10, 12, 22, 24, 32, 35];
+
+    private SimulationResult? _result;
+    private bool _outdated;
+    private bool _running;
+    private int _percentile = 50;
+    private string _runs = "1000";
+    private string _retire = string.Empty;
+    private string _planTo = string.Empty;
+    private string _spending = string.Empty;
+    private string _share = string.Empty;
+    private string _stocks = string.Empty;
+    private string _bonds = string.Empty;
+    private string _stockVolatility = string.Empty;
+    private string _bondVolatility = string.Empty;
+    private string _benefit = string.Empty;
+    private string _benefitAge = string.Empty;
+    private WithdrawalOrder _order;
+    private int _bracket;
+    private RothConversionMode _conversion;
+    private string _amount = string.Empty;
+    private bool _crash;
+    private string _crashSize = "30";
+    private bool _cut;
+    private string _cutSize = "10";
+
+    private async Task<RetirementSettings> LoadAsync()
+    {
+        var settings = await Insights.GetAsync<RetirementSettings>("api/retirement/settings");
+        var saved = settings.Assumptions;
+        _planTo = saved.PlanToAge.ToString();
+        _stocks = Fmt.Number(saved.StockReturnPercentage);
+        _bonds = Fmt.Number(saved.BondReturnPercentage);
+        _stockVolatility = Fmt.Number(saved.StockVolatilityPercentage);
+        _bondVolatility = Fmt.Number(saved.BondVolatilityPercentage);
+        _benefit = Fmt.Number(saved.SocialSecurityAnnualAmount);
+        _benefitAge = saved.SocialSecurityStartAge.ToString();
+        _order = saved.WithdrawalOrder;
+        _bracket = (int)saved.BracketToFillPercentage;
+        _conversion = saved.RothConversionMode;
+        _amount = saved.RothConversionAmount is { } amount ? Fmt.Number(amount) : string.Empty;
+        return settings;
+    }
+
+    private void Changed() => _outdated = true;
+
+    private async Task CalculateAsync()
+    {
+        if (ReadRequest() is not { } request)
+        {
+            Toasts.ShowError("Check the numbers.");
+            return;
+        }
+
+        _running = true;
+        _outdated = false;
+        try
+        {
+            _result = await Insights.PostAsync<SimulationResult>("api/retirement/simulate", request);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _outdated = true;
+            Toasts.ShowError("Couldn’t calculate. Check the numbers.");
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    // Null when something typed can't be read. Empty boxes keep the saved value.
+    private SimulationRequest? ReadRequest()
+    {
+        var valid = true;
+
+        decimal? Number(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+
+            if (Fmt.TryReadAmount(text, out var value))
+                return value;
+
+            valid = false;
+            return null;
+        }
+
+        int? Whole(string text)
+        {
+            var value = Number(text);
+            if (value is { } number && number != Math.Truncate(number))
+                valid = false;
+
+            return value is null ? null : (int)value.Value;
+        }
+
+        var request = new SimulationRequest(
+            Whole(_runs) ?? 1000, Whole(_retire), Whole(_planTo), Number(_spending), Number(_share), Number(_stocks),
+            Number(_bonds), Number(_stockVolatility), Number(_bondVolatility),
+            _crash ? Number(_crashSize) : null, _cut ? Number(_cutSize) : null,
+            Number(_benefit), Whole(_benefitAge),
+            new WithdrawalChoicesRequest(_order, _bracket, _conversion,
+                _conversion == RothConversionMode.FixedAmount ? Number(_amount) : null));
+
+        return valid ? request : null;
+    }
+
+    private static string Tone(decimal success) => success >= 90 ? "up" : success >= 75 ? "warn" : "down";
+
+    private static IReadOnlyList<ChartLine> Lines(SimulationResult result) =>
+    [
+        new("90th", "var(--up)", [.. result.ByAge.Select(p => (decimal?)p.P90)], Dashed: true),
+        new("50th", "var(--retirement)", [.. result.ByAge.Select(p => (decimal?)p.P50)]),
+        new("10th", "var(--warn)", [.. result.ByAge.Select(p => (decimal?)p.P10)], Dashed: true)
+    ];
+}

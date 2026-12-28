@@ -89,6 +89,10 @@ internal sealed class Ledger
     public bool IsTracked(int index, int accountId)
         => _firstEntry.TryGetValue(accountId, out var first) && first <= index;
 
+    // The index of the first entry that recorded the account, or -1.
+    public int FirstEntry(int accountId)
+        => _firstEntry.TryGetValue(accountId, out var first) ? first : -1;
+
     public decimal Total(int index, Func<LedgerAccount, bool>? filter = null)
         => Accounts.Where(account => filter?.Invoke(account) ?? true).Sum(account => Balance(index, account.Id));
 

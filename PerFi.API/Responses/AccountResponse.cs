@@ -9,4 +9,5 @@ public sealed record AccountResponse(
     InstitutionIdentityResponse Institution,
     AccountKind Kind,
     TaxTreatment? TaxTreatment,
-    DateOnly? ClosedDate);
+    DateOnly? ClosedDate,
+    decimal? StockPercentage);

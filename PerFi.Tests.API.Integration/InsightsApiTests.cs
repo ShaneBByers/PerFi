@@ -32,6 +32,10 @@ public class InsightsApiTests(PerFiApiFactory factory) : IClassFixture<PerFiApiF
         "/api/retirement/overview",
         "/api/retirement/budget",
         "/api/retirement/settings",
+        "/api/retirement/ages",
+        "/api/retirement/allocation",
+        "/api/retirement/scenarios",
+        "/api/retirement/smallest",
         "/api/goals",
         "/api/spending/summary",
         "/api/progress/milestones",
@@ -104,6 +108,45 @@ public class InsightsApiTests(PerFiApiFactory factory) : IClassFixture<PerFiApiF
         using var otherClient = await CreateSignedInClientAsync();
         var otherHome = await otherClient.GetFromJsonAsync<JsonElement>("/api/home");
         Assert.Equal(0m, otherHome.GetProperty("netWorth").GetDecimal());
+    }
+
+    [Fact]
+    public async Task UpdateScenariosAndAccountGoals_BelongToTheSignedInUser()
+    {
+        using var client = await CreateSignedInClientAsync();
+        var accountId = await SeedAsync(client);
+        var saveId = Guid.NewGuid();
+        var update = new SaveUpdateCommand(saveId, new DateOnly(2024, 2, 2), new Dictionary<int, decimal> { [accountId] = 10_500m },
+            [new SavePaycheckCommand(new DateOnly(2024, 2, 2), PaycheckType.Regular, 4_000m, [],
+                [new(accountId, ContributionContributorType.Self, 200m)])]);
+
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/update", update)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/update", update)).StatusCode);
+
+        var goal = new SaveGoalRequest("Account goal", GoalMeasure.AccountBalance, 20_000m, null, accountId);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/goals", goal)).StatusCode);
+        var scenario = new RetirementScenario(0, "Early", RetireAge: 52);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/retirement/scenarios", scenario)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/retirement/scenarios", scenario)).StatusCode);
+        var scenarioId = (await client.GetFromJsonAsync<JsonElement>("/api/retirement/scenarios"))[0].GetProperty("id").GetInt32();
+
+        var withdrawals = await client.PostAsJsonAsync("/api/retirement/withdrawals", new { order = 2 });
+        Assert.Equal(HttpStatusCode.OK, withdrawals.StatusCode);
+        Assert.Equal(4, (await withdrawals.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("orders").GetArrayLength());
+
+        var simulation = await client.PostAsJsonAsync("/api/retirement/simulate", new { runs = 100, choices = new { order = 1 } });
+        Assert.Equal(HttpStatusCode.OK, simulation.StatusCode);
+        Assert.Equal(3, (await simulation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("examples").GetArrayLength());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/retirement/simulate", new { runs = 50_000 })).StatusCode);
+
+        using var other = await CreateSignedInClientAsync();
+        Assert.Equal(0, (await other.GetFromJsonAsync<JsonElement>("/api/retirement/scenarios")).GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"/api/retirement/scenarios/{scenarioId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/retirement/scenarios/{scenarioId}", scenario)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync("/api/goals", goal)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await other.PostAsJsonAsync("/api/update", update with { SaveId = Guid.NewGuid() })).StatusCode);
     }
 
     private static PlanPreviewRequest PreviewRequest(int accountId)

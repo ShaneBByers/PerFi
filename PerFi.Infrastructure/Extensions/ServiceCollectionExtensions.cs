@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRetirementPlanRepository, RetirementPlanRepository>();
         services.AddScoped<IRetirementBudgetRepository, RetirementBudgetRepository>();
         services.AddScoped<IPaycheckRepository, PaycheckRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }

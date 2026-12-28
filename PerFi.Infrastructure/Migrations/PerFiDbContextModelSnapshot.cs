@@ -259,6 +259,9 @@ namespace PerFi.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal?>("StockPercentage")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<int?>("TaxTreatment")
                         .HasColumnType("int")
                         .HasColumnName("TaxTreatmentId");
@@ -410,6 +413,9 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("LastSaveId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -428,6 +434,9 @@ namespace PerFi.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AccountId")
+                        .HasColumnType("int");
 
                     b.Property<int>("Measure")
                         .HasColumnType("int")
@@ -449,6 +458,8 @@ namespace PerFi.Infrastructure.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
 
                     b.HasIndex("Measure");
 
@@ -639,6 +650,36 @@ namespace PerFi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.FilingStatus>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("FilingStatuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "Single"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "MarriedFilingJointly"
+                        });
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.GoalMeasure>", b =>
                 {
                     b.Property<int>("Id")
@@ -671,6 +712,31 @@ namespace PerFi.Infrastructure.Migrations
                         {
                             Id = 2,
                             Name = "RetirementAccounts"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "HSA"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Brokerage"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Savings"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "AccountBalance"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "DebtPayoff"
                         });
                 });
 
@@ -744,6 +810,41 @@ namespace PerFi.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.RothConversionMode>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("RothConversionModes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "None"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "FillBracket"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "FixedAmount"
+                        });
+                });
+
             modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.TaxTreatment>", b =>
                 {
                     b.Property<int>("Id")
@@ -781,6 +882,46 @@ namespace PerFi.Infrastructure.Migrations
                         {
                             Id = 4,
                             Name = "Taxable"
+                        });
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.WithdrawalOrder>", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("WithdrawalOrders", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Name = "FillBracket"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Name = "PreTaxFirst"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "TaxableFirst"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Proportional"
                         });
                 });
 
@@ -886,10 +1027,34 @@ namespace PerFi.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("AssumedBasisPercentage")
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(60m);
+
                     b.Property<decimal>("BondReturnPercentage")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal>("BondVolatilityPercentage")
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(6m);
+
+                    b.Property<decimal>("BracketToFillPercentage")
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(12m);
+
+                    b.Property<int>("FilingStatusId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("FullMatchPercentage")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<int>("PlanToAge")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("RothConversionAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RothConversionModeId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("SocialSecurityAnnualAmount")
@@ -898,20 +1063,39 @@ namespace PerFi.Infrastructure.Migrations
                     b.Property<int>("SocialSecurityStartAge")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("StateTaxPercentage")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<decimal>("StockReturnPercentage")
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("StockVolatilityPercentage")
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(17m);
 
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<int>("WithdrawalOrderId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("WithdrawalRatePercentage")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal>("YearlyMedicalAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("FilingStatusId");
+
+                    b.HasIndex("RothConversionModeId");
 
                     b.HasIndex("UserId")
                         .IsUnique();
+
+                    b.HasIndex("WithdrawalOrderId");
 
                     b.ToTable("RetirementAssumptions", (string)null);
                 });
@@ -975,6 +1159,49 @@ namespace PerFi.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RetirementExtraExpenses", (string)null);
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementScenarioEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("BondReturnPercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("MonthlyAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("RetireAge")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Spending")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("StockReturnPercentage")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("StopAge")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("RetirementScenarios", (string)null);
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.SalaryProgressionEntity", b =>
@@ -1293,6 +1520,11 @@ namespace PerFi.Infrastructure.Migrations
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.GoalEntity", b =>
                 {
+                    b.HasOne("PerFi.Infrastructure.Entities.AccountEntity", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.GoalMeasure>", null)
                         .WithMany()
                         .HasForeignKey("Measure")
@@ -1304,6 +1536,8 @@ namespace PerFi.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.InstitutionEntity", b =>
@@ -1360,9 +1594,27 @@ namespace PerFi.Infrastructure.Migrations
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementAssumptionsEntity", b =>
                 {
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.FilingStatus>", null)
+                        .WithMany()
+                        .HasForeignKey("FilingStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.RothConversionMode>", null)
+                        .WithMany()
+                        .HasForeignKey("RothConversionModeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerFi.Infrastructure.Entities.LookupEntity<PerFi.Domain.Entities.WithdrawalOrder>", null)
+                        .WithMany()
+                        .HasForeignKey("WithdrawalOrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1379,6 +1631,15 @@ namespace PerFi.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementExtraExpenseEntity", b =>
+                {
+                    b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerFi.Infrastructure.Entities.RetirementScenarioEntity", b =>
                 {
                     b.HasOne("PerFi.Infrastructure.Entities.ApplicationUser", null)
                         .WithMany()

@@ -22,6 +22,9 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<AccountEnt
 
         entity.HasLookup<AccountEntity, TaxTreatment>(nameof(AccountEntity.TaxTreatment));
 
+        entity.Property(account => account.StockPercentage)
+            .HasColumnType("decimal(18,4)");
+
         entity.HasOne(account => account.Institution)
             .WithMany(institution => institution.Accounts)
             .HasForeignKey(account => account.InstitutionId)

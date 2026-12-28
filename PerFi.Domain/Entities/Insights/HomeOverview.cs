@@ -9,7 +9,8 @@ public sealed record HomeOverview(
     HomeSpending Spending,
     HomeRetirement Retirement);
 
-public sealed record HomeRetirement(int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge);
+public sealed record HomeRetirement(
+    int Age, decimal Value, decimal? IncomeVsSalary, int? BudgetStopAge, int? SalaryStopAge, bool Rebalance);
 
 public sealed record HomeUpdate(DateOnly? LastEntry, DateOnly? Due, decimal ToCopy);
 

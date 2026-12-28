@@ -48,13 +48,16 @@ public static class RequestValidator
         milestoneSeries = GoalMeasure.NetWorth;
 
         if (!string.IsNullOrEmpty(series)
-            && !(Enum.TryParse(series, ignoreCase: true, out milestoneSeries) && Enum.IsDefined(milestoneSeries) && !int.TryParse(series, out _)))
+            && !(Enum.TryParse(series, ignoreCase: true, out milestoneSeries) && MilestoneSeries.Contains(milestoneSeries) && !int.TryParse(series, out _)))
         {
-            errors[nameof(series)] = [$"Series must be one of: {string.Join(", ", Enum.GetNames<GoalMeasure>())}."];
+            errors[nameof(series)] = [$"Series must be one of: {string.Join(", ", MilestoneSeries)}."];
         }
 
         return errors;
     }
+
+    private static readonly GoalMeasure[] MilestoneSeries =
+        [GoalMeasure.NetWorth, GoalMeasure.AllInvestments, GoalMeasure.RetirementAccounts];
 
     public static IReadOnlyDictionary<string, string[]> ValidateDraftSource(string? source, out DraftSource draftSource)
     {
@@ -260,8 +263,12 @@ public static class RequestValidator
         if (!Enum.IsDefined(request.Measure))
             errors[nameof(request.Measure)] = ["Measure is not valid."];
 
-        if (request.TargetAmount <= 0)
+        // A debt payoff target is what is still owed, so 0 means paid off.
+        if (request.TargetAmount < 0 || (request.TargetAmount == 0 && request.Measure != GoalMeasure.DebtPayoff))
             errors[nameof(request.TargetAmount)] = ["Target amount must be greater than zero."];
+
+        if (Goal.IsAboutOneAccount(request.Measure) && request.AccountId is not > 0)
+            errors[nameof(request.AccountId)] = ["Choose an account."];
 
         return errors;
     }

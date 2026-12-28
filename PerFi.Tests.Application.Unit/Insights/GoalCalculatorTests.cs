@@ -34,4 +34,29 @@ public class GoalCalculatorTests
         Assert.Null(progress[2].Estimate);
         Assert.Null(progress[2].OnTrack);
     }
+
+    [Fact]
+    public void Progress_MeasuresADebtPayoffFromTheMostOwed()
+    {
+        const int Loan = 3;
+        var data = new Sample()
+            .Account(Loan, AccountKind.Loan, "Car")
+            .Entry("2026-01-09", (Loan, -1000))
+            .Entry("2026-01-23", (Loan, -800))
+            .Build() with
+        {
+            Goals =
+            [
+                new Goal("Paid off", GoalMeasure.DebtPayoff, 0, null, Loan),
+                new Goal("Under 900", GoalMeasure.DebtPayoff, 900, null, Loan)
+            ]
+        };
+
+        var progress = GoalCalculator.Progress(data, new Ledger(data));
+
+        Assert.Equal((800m, 20m, false, "Car"), (progress[0].Current, progress[0].Percent, progress[0].Reached, progress[0].AccountName));
+        Assert.Equal(Day("2026-03-20"), progress[0].Estimate);
+        Assert.True(progress[1].Reached);
+        Assert.Equal(100, progress[1].Percent);
+    }
 }

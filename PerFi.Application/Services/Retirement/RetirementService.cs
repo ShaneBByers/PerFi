@@ -15,6 +15,43 @@ internal class RetirementService(FinanceDataLoader loader, IRetirementBudgetRepo
     public async Task<RetirementBudget> GetBudgetAsync(CancellationToken cancellationToken = default)
         => RetirementCalculator.Budget(await loader.LoadAsync(cancellationToken));
 
+    public async Task<AllocationStatus> GetAllocationStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var data = await loader.LoadAsync(cancellationToken);
+        return AllocationCalculator.Status(data, new Ledger(data));
+    }
+
+    public async Task<RetireAgeComparison> GetRetireAgesAsync(CancellationToken cancellationToken = default)
+        => RetireAgeCalculator.Compare(await loader.LoadAsync(cancellationToken));
+
+    public async Task<Result<WithdrawalPlan>> GetWithdrawalsAsync(
+        WithdrawalChoices choices, CancellationToken cancellationToken = default)
+    {
+        var data = await loader.LoadAsync(cancellationToken);
+        var assumptions = choices.ApplyTo(data.Assumptions);
+
+        return RetirementPlanService.Check(assumptions) is { } error
+            ? Result<WithdrawalPlan>.Failure(error)
+            : Result<WithdrawalPlan>.Success(WithdrawalCalculator.Compare(data, assumptions));
+    }
+
+    public async Task<SmallestAmount> GetSmallestAmountAsync(int? fromAge, CancellationToken cancellationToken = default)
+        => SmallestAmountCalculator.Find(await loader.LoadAsync(cancellationToken), fromAge);
+
+    public async Task<Result<SimulationResult>> SimulateAsync(
+        SimulationRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.Check() is { } error)
+            return Result<SimulationResult>.Failure(error);
+
+        var data = await loader.LoadAsync(cancellationToken);
+        var assumptions = request.ApplyTo(data.Assumptions);
+
+        return RetirementPlanService.Check(assumptions) is { } invalid
+            ? Result<SimulationResult>.Failure(invalid)
+            : Result<SimulationResult>.Success(SimulationCalculator.Run(data, request, assumptions, cancellationToken));
+    }
+
     public async Task<Result> SaveCategoryBudgetAsync(CategoryBudget budget, CancellationToken cancellationToken = default)
         => Check(budget.YearlyAmount, budget.StartAge, budget.EndAge) is { } error
             ? Result.Failure(error)

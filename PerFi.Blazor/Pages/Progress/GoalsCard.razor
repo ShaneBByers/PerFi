@@ -1,5 +1,6 @@
 @inject InsightsApiClient Insights
 @inject EditApiClient Edits
+@inject IAccountsApiClient AccountsApi
 @inject IToastService Toasts
 @inject IJSRuntime JS
 
@@ -7,19 +8,21 @@
     <Loader @ref="_loader" T="IReadOnlyList<GoalProgress>" Load="LoadAsync" Context="goals">
         @foreach (var goal in goals)
         {
+            var payoff = goal.Measure == GoalMeasure.DebtPayoff;
+
             <div class="goal" @key="goal.Id">
-                <Meter Label="@goal.Name" Used="goal.Current" Total="goal.TargetAmount" Color="@(goal.Reached ? "var(--up)" : "var(--retirement)")"
-                       Text="@($"{Fmt.Short(goal.Current)} / {Fmt.Short(goal.TargetAmount)}")" />
+                <Meter Label="@goal.Name" Used="goal.Percent" Total="100" Color="@(goal.Reached ? "var(--up)" : "var(--retirement)")"
+                       Text="@(payoff ? $"{Fmt.Short(goal.Current)} owed" : $"{Fmt.Short(goal.Current)} / {Fmt.Short(goal.TargetAmount)}")" />
                 <div class="pf-row wrap">
                     <span class="small muted">
-                        @Labels.Measure(goal.Measure) · @Status(goal)
+                        @(goal.AccountName ?? Labels.Measure(goal.Measure)) · @Status(goal)
                         @if (goal.OnTrack is { } onTrack && !goal.Reached)
                         {
                             <span class="@(onTrack ? "up" : "warn")"> · @(onTrack ? "On track" : "Behind")</span>
                         }
                     </span>
                     <span>
-                        <button type="button" class="small-button" @onclick="() => Start(goal)">Edit</button>
+                        <button type="button" class="small-button" @onclick="() => StartAsync(goal)">Edit</button>
                         <button type="button" class="small-button" @onclick="() => DeleteAsync(goal)">Delete</button>
                     </span>
                 </div>
@@ -29,21 +32,33 @@
 
     @if (_draft is null)
     {
-        <button type="button" @onclick="() => Start(null)">Add goal</button>
+        <button type="button" @onclick="() => StartAsync(null)">Add goal</button>
     }
     else
     {
+        var choices = Choices(_draft.Measure);
         <div class="editor">
             <label class="field"><span class="label">Name</span><input @bind="_draft.Name" @bind:event="oninput" /></label>
             <label class="field"><span class="label">Measure</span>
-                <select @bind="_draft.Measure">
+                <select @bind="_draft.Measure" @bind:after="PickAccount">
                     @foreach (var measure in Enum.GetValues<GoalMeasure>())
                     {
                         <option value="@measure">@Labels.Measure(measure)</option>
                     }
                 </select>
             </label>
-            <label class="field"><span class="label">Target</span><input inputmode="decimal" @bind="_draft.Amount" @bind:event="oninput" /></label>
+            @if (IsAboutOneAccount(_draft.Measure))
+            {
+                <label class="field"><span class="label">Account</span>
+                    <select @bind="_draft.AccountId">
+                        @foreach (var account in choices)
+                        {
+                            <option value="@account.Id">@account.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+            <label class="field"><span class="label">@(_draft.Measure == GoalMeasure.DebtPayoff ? "Owed" : "Target")</span><input inputmode="decimal" @bind="_draft.Amount" @bind:event="oninput" /></label>
             <label class="field"><span class="label">By (optional)</span><input type="date" @bind="_draft.Date" /></label>
             <div class="pf-row">
                 <button type="button" @onclick="() => _draft = null">Cancel</button>
@@ -59,18 +74,40 @@
         public int? Id { get; init; }
         public string Name { get; set; } = string.Empty;
         public GoalMeasure Measure { get; set; }
+        public int AccountId { get; set; }
         public string Amount { get; set; } = string.Empty;
         public DateOnly? Date { get; set; }
     }
 
     private Loader<IReadOnlyList<GoalProgress>> _loader = default!;
+    private IReadOnlyList<AccountResponse> _accounts = [];
     private Draft? _draft;
     private bool _saving;
 
     private bool CanSave => !_saving && !string.IsNullOrWhiteSpace(_draft!.Name)
-        && Fmt.TryReadAmount(_draft.Amount, out var amount) && amount > 0;
+        && (!IsAboutOneAccount(_draft.Measure) || _draft.AccountId > 0)
+        && Fmt.TryReadAmount(_draft.Amount, out var amount)
+        && (amount > 0 || (amount == 0 && _draft.Measure == GoalMeasure.DebtPayoff));
 
     private Task<IReadOnlyList<GoalProgress>> LoadAsync() => Insights.GetAsync<IReadOnlyList<GoalProgress>>("api/goals");
+
+    private static bool IsAboutOneAccount(GoalMeasure measure)
+        => measure is GoalMeasure.AccountBalance or GoalMeasure.DebtPayoff;
+
+    // Debt payoffs are for debts; account goals are for everything else.
+    private IReadOnlyList<AccountResponse> Choices(GoalMeasure measure)
+        => [.. _accounts.Where(a => a.ClosedDate is null
+            && (a.Kind is AccountKind.Mortgage or AccountKind.Loan or AccountKind.CreditCard) == (measure == GoalMeasure.DebtPayoff))];
+
+    private void PickAccount()
+    {
+        var choices = Choices(_draft!.Measure);
+        if (choices.All(a => a.Id != _draft.AccountId))
+            _draft.AccountId = choices.Count > 0 ? choices[0].Id : 0;
+
+        if (_draft.Measure == GoalMeasure.DebtPayoff && string.IsNullOrWhiteSpace(_draft.Amount))
+            _draft.Amount = "0";
+    }
 
     private static string Status(GoalProgress goal)
     {
@@ -82,10 +119,27 @@
         return string.Join(" · ", parts);
     }
 
-    private void Start(GoalProgress? goal)
-        => _draft = goal is null
+    private async Task StartAsync(GoalProgress? goal)
+    {
+        try
+        {
+            if (_accounts.Count == 0)
+                _accounts = await AccountsApi.GetAllAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t load accounts.");
+            return;
+        }
+
+        _draft = goal is null
             ? new Draft()
-            : new Draft { Id = goal.Id, Name = goal.Name, Measure = goal.Measure, Amount = Fmt.Number(goal.TargetAmount), Date = goal.TargetDate };
+            : new Draft
+            {
+                Id = goal.Id, Name = goal.Name, Measure = goal.Measure, AccountId = goal.AccountId ?? 0,
+                Amount = Fmt.Number(goal.TargetAmount), Date = goal.TargetDate
+            };
+    }
 
     private async Task SaveAsync()
     {
@@ -93,7 +147,8 @@
             return;
 
         _saving = true;
-        var request = new SaveGoalRequest(_draft.Name, _draft.Measure, amount, _draft.Date);
+        var request = new SaveGoalRequest(_draft.Name, _draft.Measure, amount, _draft.Date,
+            IsAboutOneAccount(_draft.Measure) ? _draft.AccountId : null);
         var result = _draft.Id is { } id
             ? await Edits.PutAsync($"api/goals/{id}", request)
             : await Edits.PostAsync("api/goals", request);

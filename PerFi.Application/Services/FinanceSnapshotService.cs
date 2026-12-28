@@ -87,7 +87,29 @@ internal class FinanceSnapshotService(
                 update.Balance))
             .ToList();
 
+        if (await ClosedAccountErrorAsync(normalizedUpdates, cancellationToken) is { } error)
+            return Result.Failure(error);
+
         return await financeSnapshotRepository.UpdateSnapshotCellsAsync(normalizedUpdates, cancellationToken);
+    }
+
+    private async Task<string?> ClosedAccountErrorAsync(IReadOnlyList<SnapshotCellUpdate> updates, CancellationToken cancellationToken)
+    {
+        foreach (var group in updates.Where(update => update.Balance != 0).GroupBy(update => update.AccountId))
+        {
+            var account = await accountRepository.GetAccountByIdAsync(group.Key, cancellationToken);
+            if (account?.ClosedDate is not { } closed)
+                continue;
+
+            foreach (var update in group)
+            {
+                var snapshot = await financeSnapshotRepository.GetSnapshotByIdAsync(update.SnapshotId, cancellationToken);
+                if (snapshot is not null && closed <= snapshot.Date)
+                    return $"Account '{account.Name}' was closed on {closed:yyyy-MM-dd}.";
+            }
+        }
+
+        return null;
     }
 
     public async Task<Result> DeleteSnapshotAsync(int snapshotId, CancellationToken cancellationToken = default)

@@ -9,8 +9,27 @@
             <label class="input"><span class="label">Social Security from</span><input inputmode="numeric" @bind="_startAge" /></label>
             <label class="input"><span class="label">Plan to age</span><input inputmode="numeric" @bind="_planTo" /></label>
             <label class="input"><span class="label">Withdrawal rate %</span><input inputmode="decimal" @bind="_rate" /></label>
+            <label class="input"><span class="label">Filing status</span>
+                <select @bind="_filing">
+                    @foreach (var status in Enum.GetValues<FilingStatus>())
+                    {
+                        <option value="@status">@Labels.Filing(status)</option>
+                    }
+                </select>
+            </label>
+            <label class="input"><span class="label">State tax %</span><input inputmode="decimal" @bind="_state" /></label>
+            <label class="input"><span class="label">Bracket to fill</span>
+                <select @bind="_bracket">
+                    @foreach (var rate in Brackets)
+                    {
+                        <option value="@rate">@rate%</option>
+                    }
+                </select>
+            </label>
+            <label class="input"><span class="label">Basis share %</span><input inputmode="decimal" @bind="_basis" /></label>
+            <label class="input"><span class="label">Full match at % of pay</span><input inputmode="decimal" @bind="_match" /></label>
+            <label class="input"><span class="label">Medical per year</span><input inputmode="decimal" @bind="_medical" /></label>
         </div>
-        <Line Label="Tax" Value="Federal · single" />
         <button type="button" class="primary" @onclick="SaveAsync" disabled="@_saving">Save</button>
     </Loader>
 </Card>
@@ -22,7 +41,15 @@
     private string _startAge = string.Empty;
     private string _planTo = string.Empty;
     private string _rate = string.Empty;
+    private FilingStatus _filing;
+    private string _state = string.Empty;
+    private int _bracket;
+    private string _basis = string.Empty;
+    private string _match = string.Empty;
+    private string _medical = string.Empty;
     private bool _saving;
+
+    private static readonly int[] Brackets = [10, 12, 22, 24, 32, 35];
 
     private async Task<RetirementSettings> LoadAsync()
     {
@@ -32,13 +59,33 @@
         _startAge = _saved.SocialSecurityStartAge.ToString();
         _planTo = _saved.PlanToAge.ToString();
         _rate = Fmt.Number(_saved.WithdrawalRatePercentage);
+        _filing = _saved.FilingStatus;
+        _state = Fmt.Number(_saved.StateTaxPercentage);
+        _bracket = (int)_saved.BracketToFillPercentage;
+        _basis = Fmt.Number(_saved.AssumedBasisPercentage);
+        _match = _saved.FullMatchPercentage is { } match ? Fmt.Number(match) : string.Empty;
+        _medical = Fmt.Number(_saved.YearlyMedicalAmount);
         return settings;
     }
 
     private async Task SaveAsync()
     {
+        decimal? match = null;
+        if (!string.IsNullOrWhiteSpace(_match))
+        {
+            if (!Fmt.TryReadAmount(_match, out var value))
+            {
+                Toasts.ShowError("Check the numbers.");
+                return;
+            }
+
+            match = value;
+        }
+
         if (!Fmt.TryReadAmount(_amount, out var amount) || !int.TryParse(_startAge, out var startAge)
-            || !int.TryParse(_planTo, out var planTo) || !Fmt.TryReadAmount(_rate, out var rate))
+            || !int.TryParse(_planTo, out var planTo) || !Fmt.TryReadAmount(_rate, out var rate)
+            || !Fmt.TryReadAmount(_state, out var state) || !Fmt.TryReadAmount(_basis, out var basis)
+            || !Fmt.TryReadAmount(_medical, out var medical))
         {
             Toasts.ShowError("Check the numbers.");
             return;
@@ -50,7 +97,13 @@
             SocialSecurityAnnualAmount = amount,
             SocialSecurityStartAge = startAge,
             PlanToAge = planTo,
-            WithdrawalRatePercentage = rate
+            WithdrawalRatePercentage = rate,
+            FilingStatus = _filing,
+            StateTaxPercentage = state,
+            BracketToFillPercentage = _bracket,
+            AssumedBasisPercentage = basis,
+            FullMatchPercentage = match,
+            YearlyMedicalAmount = medical
         });
         _saving = false;
 

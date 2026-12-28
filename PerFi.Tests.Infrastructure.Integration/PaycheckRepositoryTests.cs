@@ -35,6 +35,40 @@ public sealed class PaycheckRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Update_WithContributions_MovesLinksUnlinksAndRemovesThem()
+    {
+        var repository = Repository();
+        var id = (await repository.AddPaycheckAsync(Pay(), [Contribution(1), Contribution(1)])).Value;
+        var oneOff = new ContributionEntity { Date = Pay().PayDate, Amount = 25, Contributor = ContributionContributorType.Self, AccountId = 1 };
+        var foreign = new ContributionEntity { Date = Pay().PayDate, Amount = 99, Contributor = ContributionContributorType.Self, AccountId = 2 };
+        _dbContext.Contributions.AddRange(oneOff, foreign);
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+        var linked = await _dbContext.Contributions.AsNoTracking().Where(c => c.PaycheckId == id).OrderBy(c => c.Id).ToListAsync();
+
+        // A date change alone takes the contributions dated on the pay date with it.
+        var moved = Pay(id) with { PayDate = Pay().PayDate.AddDays(1) };
+        Assert.True((await repository.UpdatePaycheckAsync(moved, null)).IsSuccess);
+        _dbContext.ChangeTracker.Clear();
+        Assert.All(await _dbContext.Contributions.Where(c => c.PaycheckId == id).ToListAsync(),
+            c => Assert.Equal(moved.PayDate, c.Date));
+
+        _dbContext.ChangeTracker.Clear();
+        var refused = await repository.UpdatePaycheckAsync(moved, [Contribution(1) with { Id = foreign.Id }]);
+        Assert.True(refused.IsFailure);
+
+        _dbContext.ChangeTracker.Clear();
+        var result = await repository.UpdatePaycheckAsync(moved, [Contribution(1) with { Id = oneOff.Id }], [linked[0].Id]);
+
+        Assert.True(result.IsSuccess);
+        _dbContext.ChangeTracker.Clear();
+        var all = await _dbContext.Contributions.ToListAsync();
+        Assert.Equal(id, all.Single(c => c.Id == oneOff.Id).PaycheckId);
+        Assert.Null(all.Single(c => c.Id == linked[0].Id).PaycheckId);
+        Assert.DoesNotContain(all, c => c.Id == linked[1].Id);
+    }
+
+    [Fact]
     public async Task Add_SavesNothingWhenAContributionAccountBelongsToSomeoneElse()
     {
         var result = await Repository().AddPaycheckAsync(Pay(), [Contribution(1), Contribution(2)]);

@@ -21,51 +21,67 @@ internal static class RetirementCalculator
         if (data.Configuration is not { } configuration)
         {
             return new RetirementOverview(false, 0, 0, 0, 0, 0, null, [], [], [], 0, null,
-                new RetirementInputs(0, 0, null, 0, null, 0, 0), []);
+                new RetirementInputs(0, 0, null, 0, null, 0, 0), [], data.Assumptions);
         }
 
-        var ledger = new Ledger(data);
-        var (plan, inputs) = Plan(data, ledger, configuration, whatIf ?? new WhatIf());
+        var model = new RetirementModel(data, configuration);
+        var ledger = model.Ledger;
+        var (plan, inputs) = Plan(data, model, configuration, whatIf ?? new WhatIf());
         var result = RetirementEngine.Run(plan);
-        var value = result.AtRetirement.Total;
-        var income = value * plan.WithdrawalRatePercentage / 100;
-        var salary = SalaryInTodaysDollars(data, configuration, configuration.BirthDate.AddYears(plan.RetirementAge));
+        var rate = plan.Assumptions.WithdrawalRatePercentage;
+        var value = Money(result.AtRetirement.Total);
+        var income = value * rate / 100;
+        var salary = model.SalaryInTodaysDollars(plan.RetirementAge);
 
         List<AgePoint> history = [.. Enumerable.Range(0, ledger.Count)
             .Select(i => new AgePoint(FractionalAge(configuration, ledger.Dates[i]), ledger.Dates[i], ledger.Total(i, a => a.IsInvested)))];
 
         List<AgePoint> projection =
         [
-            new AgePoint(FractionalAge(configuration, data.Today), data.Today, plan.Balances.Total),
-            .. result.Years.Select(y => new AgePoint(y.Age + 1, y.End, y.Balance))
+            new AgePoint(FractionalAge(configuration, data.Today), data.Today, Money(plan.Balances.Total)),
+            .. result.Years.Select(y => new AgePoint(y.Age + 1, y.End, Money(y.Balance)))
         ];
 
         return new RetirementOverview(
             true,
             plan.RetirementAge,
             value,
-            plan.WithdrawalRatePercentage,
+            rate,
             income,
             salary,
             salary > 0 ? income / salary * 100 : null,
             history,
             projection,
-            [.. result.Years.Select(y => new RetirementYear(y.Age, y.Start.Year, y.Added, y.Growth, y.Withdrawn, y.Tax, y.Balance))],
-            result.Years.Count(y => y.Short > 1),
+            [.. result.Years.Select(y => new RetirementYear(y.Age, y.Start.Year, Money(y.Added), Money(y.Growth),
+                Money(y.Withdrawn), Money(y.Tax), Money(y.Penalty), Money(y.Balance)))],
+            result.Years.Count(y => y.UnderBudget),
             StopInvesting(plan, result, inputs.CurrentAge, salary),
             inputs,
-            Untaxed(data, ledger));
+            model.Untaxed,
+            plan.Assumptions);
     }
 
     public static RetirementBudget Budget(FinanceData data)
     {
         if (data.Configuration is not { } configuration)
-            return BudgetCalculator.Build(data, 65, null, []);
+            return BudgetCalculator.Build(data, 65, null, null, []);
 
-        var ledger = new Ledger(data);
-        var (plan, _) = Plan(data, ledger, configuration, new WhatIf());
+        var model = new RetirementModel(data, configuration);
+        var (plan, _) = Plan(data, model, configuration, new WhatIf());
 
-        return BudgetCalculator.Build(data, configuration.RetirementAge, RetirementEngine.Run(plan).AtRetirement, Untaxed(data, ledger));
+        return BudgetCalculator.Build(data, configuration.RetirementAge, plan, RetirementEngine.Run(plan).AtRetirement, model.Untaxed);
+    }
+
+    // The value at retirement that pays for spending at the withdrawal rate, with its tax and penalties.
+    public static decimal NeedFor(EnginePlan plan, Pots atRetirement, double spending)
+    {
+        // Sized up so there is always enough to draw from, keeping the mix.
+        var pots = atRetirement.Total > 0
+            ? atRetirement.Scaled(Math.Max(1, spending * 30 / atRetirement.Total))
+            : new Pots { PreTax = spending * 30 };
+        var gross = RetirementEngine.FirstYear(plan, pots, spending, 0).Withdrawn;
+
+        return Money(gross) / (plan.Assumptions.WithdrawalRatePercentage / 100);
     }
 
     private static StopInvesting StopInvesting(EnginePlan plan, EngineResult full, int currentAge, decimal salary)
@@ -75,137 +91,38 @@ internal static class RetirementCalculator
         {
             // Nothing after retirement changes the value at retirement, so those years are skipped.
             var run = RetirementEngine.Run(plan with { StopAge = age, PlanToAge = plan.RetirementAge + 1 });
-            points.Add(new StopPoint(age, run.AtRetirement.Total));
+            points.Add(new StopPoint(age, Money(run.AtRetirement.Total)));
         }
 
-        var rate = plan.WithdrawalRatePercentage / 100;
         var spending = plan.Spending(plan.RetirementAge);
-        decimal? budgetNeed = spending > 0 ? RetirementEngine.BeforeTax(spending, full.AtRetirement) / rate : null;
-        decimal? salaryNeed = salary > 0 ? salary / rate : null;
+        decimal? budgetNeed = spending > 0 ? NeedFor(plan, full.AtRetirement, spending) : null;
+        decimal? salaryNeed = salary > 0 ? salary / (plan.Assumptions.WithdrawalRatePercentage / 100) : null;
 
         int? FirstReaching(decimal? need) => need is null ? null : points.FirstOrDefault(p => p.Value >= need)?.Age;
 
         return new StopInvesting(budgetNeed, FirstReaching(budgetNeed), salaryNeed, FirstReaching(salaryNeed), points);
     }
 
-    private static (EnginePlan, RetirementInputs) Plan(FinanceData data, Ledger ledger, UserConfiguration configuration, WhatIf whatIf)
+    private static (EnginePlan, RetirementInputs) Plan(
+        FinanceData data, RetirementModel model, UserConfiguration configuration, WhatIf whatIf)
     {
-        var assumptions = data.Assumptions;
         var currentAge = RetirementEngine.AgeOn(configuration.BirthDate, data.Today);
         var retireAge = whatIf.RetireAge ?? configuration.RetirementAge;
         var stopAge = Math.Min(whatIf.StopAge ?? retireAge, retireAge);
-        var stocks = whatIf.StockReturn ?? assumptions.StockReturnPercentage;
-        var bonds = whatIf.BondReturn ?? assumptions.BondReturnPercentage;
-
-        var invested = ledger.Accounts.Where(a => a.IsInvested).ToDictionary(a => a.Id);
-        var balances = invested.Values.Aggregate(PotAmounts.Zero,
-            (total, a) => total + PotAmounts.Of(PotOf(a.TaxTreatment), Math.Max(0, ledger.Balance(ledger.Last, a.Id))));
-
-        var budget = BudgetCalculator.SpendingByAge(data);
-        Func<int, decimal> spending = whatIf.Spending is { } custom ? _ => custom : budget;
-
-        var plan = new EnginePlan(
-            data.Today,
-            configuration.BirthDate,
-            retireAge,
-            assumptions.PlanToAge,
-            stopAge,
-            stocks,
-            bonds,
-            data.AllocationSteps,
-            assumptions.SocialSecurityAnnualAmount,
-            assumptions.SocialSecurityStartAge,
-            assumptions.WithdrawalRatePercentage,
-            balances,
-            Contributions(data, configuration, invested, balances, whatIf.MonthlyAmount),
-            spending);
-
-        var shownSpending = spending(retireAge);
-        return (plan, new RetirementInputs(retireAge, currentAge, whatIf.MonthlyAmount, stopAge,
-            shownSpending > 0 ? shownSpending : null, stocks, bonds));
-    }
-
-    // Plan amounts on each payday, or a custom monthly amount split the way the plan splits it.
-    private static Func<DateOnly, DateOnly, PotAmounts> Contributions(
-        FinanceData data,
-        UserConfiguration configuration,
-        IReadOnlyDictionary<int, LedgerAccount> invested,
-        PotAmounts balances,
-        decimal? monthly)
-    {
-        var plans = data.Plans
-            .Where(p => invested.ContainsKey(p.AccountId))
-            .GroupBy(p => (p.AccountId, p.ContributorType))
-            .Select(g => (Account: invested[g.Key.AccountId], Rows: (IReadOnlyList<AccountContributionPlan>)[.. g]))
-            .ToList();
-        var inflation = 1 + (double)configuration.ExpectedAnnualInflationPercentage / 100;
-        var cache = new Dictionary<(DateOnly, DateOnly), PotAmounts>();
-
-        PotAmounts Planned(DateOnly after, DateOnly through)
+        var assumptions = data.Assumptions with
         {
-            if (cache.TryGetValue((after, through), out var cached))
-                return cached;
-
-            var total = PotAmounts.Zero;
-            if (plans.Count > 0)
-            {
-                foreach (var payDate in PaySchedule.PayDates(configuration, after.AddDays(1), through))
-                {
-                    var deflator = (decimal)Math.Pow(inflation, (payDate.DayNumber - data.Today.DayNumber) / 365.25);
-
-                    foreach (var (account, rows) in plans)
-                    {
-                        if (account.IsClosedOn(payDate))
-                            continue;
-
-                        var amount = PaySchedule.PlanAmount(rows, data.Salaries, configuration, payDate) / deflator;
-                        total += PotAmounts.Of(PotOf(account.TaxTreatment), amount);
-                    }
-                }
-            }
-
-            cache[(after, through)] = total;
-            return total;
-        }
-
-        if (monthly is not { } amountPerMonth)
-            return Planned;
-
-        return (after, through) =>
-        {
-            var amount = amountPerMonth * 12 * (through.DayNumber - after.DayNumber) / 365.25m;
-            var shares = Planned(after, through);
-            if (shares.Total <= 0)
-                shares = balances;
-
-            return shares.Total > 0 ? shares.Scale(amount / shares.Total) : PotAmounts.Of(Pot.PreTax, amount);
+            StockReturnPercentage = whatIf.StockReturn ?? data.Assumptions.StockReturnPercentage,
+            BondReturnPercentage = whatIf.BondReturn ?? data.Assumptions.BondReturnPercentage
         };
+
+        var plan = model.Plan(assumptions, retireAge, stopAge, whatIf.MonthlyAmount, whatIf.Spending);
+        var shownSpending = whatIf.Spending ?? model.Budget(retireAge);
+
+        return (plan, new RetirementInputs(retireAge, currentAge, whatIf.MonthlyAmount, stopAge,
+            shownSpending > 0 ? shownSpending : null, assumptions.StockReturnPercentage, assumptions.BondReturnPercentage));
     }
 
-    private static Pot PotOf(TaxTreatment? treatment) => treatment switch
-    {
-        TaxTreatment.Roth or TaxTreatment.HSA => Pot.TaxFree,
-        TaxTreatment.Taxable => Pot.Taxable,
-        _ => Pot.PreTax
-    };
-
-    // Open invested accounts with no tax treatment are counted as pre-tax and flagged.
-    private static List<string> Untaxed(FinanceData data, Ledger ledger)
-        => [.. ledger.Accounts
-            .Where(a => a.IsInvested && a.TaxTreatment is null && !a.IsClosedOn(data.Today))
-            .Select(a => a.Name)];
-
-    private static decimal SalaryInTodaysDollars(FinanceData data, UserConfiguration configuration, DateOnly date)
-    {
-        if (data.Salaries.Count == 0)
-            return 0;
-
-        var salary = PaySchedule.SalaryAt(data.Salaries, configuration, date);
-        var years = Math.Max(0, date.DayNumber - data.Today.DayNumber) / 365.25;
-        var inflation = Math.Pow(1 + (double)configuration.ExpectedAnnualInflationPercentage / 100, years);
-
-        return salary / (decimal)inflation;
-    }
+    public static decimal Money(double value) => Math.Round((decimal)value, 2);
 
     private static decimal FractionalAge(UserConfiguration configuration, DateOnly date)
         => Math.Round((date.DayNumber - configuration.BirthDate.DayNumber) / 365.25m, 2);

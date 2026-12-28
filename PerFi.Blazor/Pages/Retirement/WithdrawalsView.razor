@@ -1,0 +1,189 @@
+@using PerFi.Blazor.Components.Charts
+@inject InsightsApiClient Insights
+@inject EditApiClient Edits
+@inject IToastService Toasts
+
+<Loader @ref="_loader" T="WithdrawalPlan" Load="LoadAsync" Context="loaded">
+    @{
+        var data = _tried ?? loaded;
+    }
+    @if (data.Orders.Count == 0)
+    {
+        <Card Title="Profile needed">
+            <a href="settings/profile">Settings</a>
+        </Card>
+    }
+    else
+    {
+        <Card Title="Strategy">
+            <div class="pf-inputs">
+                <label class="input"><span class="label">Order</span>
+                    <select @bind="_order" @bind:after="ApplyAsync">
+                        @foreach (var order in Enum.GetValues<WithdrawalOrder>())
+                        {
+                            <option value="@order">@Labels.Order(order)</option>
+                        }
+                    </select>
+                </label>
+                <label class="input"><span class="label">Bracket to fill</span>
+                    <select @bind="_bracket" @bind:after="ApplyAsync">
+                        @foreach (var rate in Brackets)
+                        {
+                            <option value="@rate">@rate%</option>
+                        }
+                    </select>
+                </label>
+                <label class="input"><span class="label">Roth conversion</span>
+                    <select @bind="_conversion" @bind:after="ApplyAsync">
+                        <option value="@RothConversionMode.None">None</option>
+                        <option value="@RothConversionMode.FillBracket">Fill bracket</option>
+                        <option value="@RothConversionMode.FixedAmount">Yearly amount</option>
+                    </select>
+                </label>
+                @if (_conversion == RothConversionMode.FixedAmount)
+                {
+                    <label class="input"><span class="label">Amount</span><input inputmode="decimal" @bind="_amount" @bind:after="ApplyAsync" /></label>
+                }
+                <button type="button" class="primary" @onclick="() => SaveAsync(data)" disabled="@(_saving || _tried is null)">Save</button>
+            </div>
+        </Card>
+
+        <Card Title="Orders">
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr><th>Order</th><th class="num">Tax</th><th class="num">Penalties</th><th class="num">Money left</th><th class="num">Years under budget</th></tr>
+                    @foreach (var order in data.Orders)
+                    {
+                        <tr class="@(order.Order == data.Assumptions.WithdrawalOrder ? "current" : null)">
+                            <td>@Labels.Order(order.Order)</td>
+                            <td class="num">@Fmt.Money(order.Tax)</td>
+                            <td class="num">@Fmt.Money(order.Penalties)</td>
+                            <td class="num">@Fmt.Money(order.Left)</td>
+                            <td class="num @(order.YearsShort > 0 ? "down" : null)">@order.YearsShort</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </Card>
+
+        <section class="pf-card">
+            <div class="stats">
+                <Stat Label="@($"At {data.RetireAge}")" Value="@Fmt.Short(data.AtRetirement.Total)" />
+                <Stat Label="Pre-tax" Value="@Fmt.Short(data.AtRetirement.PreTax)" />
+                <Stat Label="Roth" Value="@Fmt.Short(data.AtRetirement.Roth)" />
+                <Stat Label="HSA" Value="@Fmt.Short(data.AtRetirement.Hsa)" />
+                <Stat Label="Taxable" Value="@Fmt.Short(data.AtRetirement.Taxable)" />
+            </div>
+        </section>
+
+        <Card Title="By age">
+            <Side><span class="small muted">today’s dollars</span></Side>
+            <ChildContent>
+                <BarChart Label="Withdrawals by age and source" TotalName="Total" Height="240"
+                          Series="@([new("Pre-tax", "var(--retirement)"), new("Taxable", "var(--investing)"), new("Roth", "var(--you)"), new("HSA", "var(--market)")])"
+                          Columns="Columns(data)" />
+                <details>
+                    <summary><b>Numbers</b></summary>
+                    <div class="table-wrap scroll-y">
+                        <table class="pf-table">
+                            <tr><th>Age</th><th class="num">Pre-tax</th><th class="num">Taxable</th><th class="num">Roth</th><th class="num">HSA</th><th class="num">Converted</th><th class="num">Tax</th><th class="num">Penalty</th><th class="num">Short</th><th class="num">Balance</th></tr>
+                            @foreach (var year in data.Years)
+                            {
+                                <tr>
+                                    <td>@year.Age</td>
+                                    <td class="num">@Amount(year.PreTax)</td>
+                                    <td class="num">@Amount(year.Taxable)</td>
+                                    <td class="num">@Amount(year.Roth)</td>
+                                    <td class="num">@Amount(year.Hsa)</td>
+                                    <td class="num">@Amount(year.Converted)</td>
+                                    <td class="num">@Amount(year.Tax)</td>
+                                    <td class="num @(year.Penalty > 0 ? "down" : null)">@Amount(year.Penalty)</td>
+                                    <td class="num @(year.Short > 1 ? "down" : null)">@Amount(year.Short)</td>
+                                    <td class="num">@Fmt.Money(year.Balance)</td>
+                                </tr>
+                            }
+                        </table>
+                    </div>
+                </details>
+            </ChildContent>
+        </Card>
+    }
+</Loader>
+
+@code {
+    private static readonly int[] Brackets = [10, 12, 22, 24, 32, 35];
+
+    private Loader<WithdrawalPlan> _loader = default!;
+    private WithdrawalPlan? _tried;
+    private WithdrawalOrder _order;
+    private int _bracket;
+    private RothConversionMode _conversion;
+    private string _amount = string.Empty;
+    private int _version;
+    private bool _saving;
+
+    private async Task<WithdrawalPlan> LoadAsync()
+    {
+        var data = await Insights.PostAsync<WithdrawalPlan>("api/retirement/withdrawals", new WithdrawalChoicesRequest(null, null, null, null));
+        _tried = null;
+        _order = data.Assumptions.WithdrawalOrder;
+        _bracket = (int)data.Assumptions.BracketToFillPercentage;
+        _conversion = data.Assumptions.RothConversionMode;
+        _amount = data.Assumptions.RothConversionAmount is { } amount ? Fmt.Number(amount) : string.Empty;
+        return data;
+    }
+
+    private async Task ApplyAsync()
+    {
+        decimal? amount = null;
+        if (_conversion == RothConversionMode.FixedAmount)
+        {
+            if (string.IsNullOrWhiteSpace(_amount))
+                return;
+
+            if (!Fmt.TryReadAmount(_amount, out var value))
+            {
+                Toasts.ShowError("Check the amount.");
+                return;
+            }
+
+            amount = value;
+        }
+
+        var version = ++_version;
+        try
+        {
+            var result = await Insights.PostAsync<WithdrawalPlan>(
+                "api/retirement/withdrawals", new WithdrawalChoicesRequest(_order, _bracket, _conversion, amount));
+            if (version == _version)
+                _tried = result;
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t calculate. Check the numbers.");
+        }
+    }
+
+    private async Task SaveAsync(WithdrawalPlan data)
+    {
+        _saving = true;
+        var result = await Edits.PutAsync("api/retirement/assumptions", data.Assumptions);
+        _saving = false;
+
+        if (!result.IsSuccess)
+        {
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+            return;
+        }
+
+        Toasts.ShowSuccess("Saved.");
+        await _loader.ReloadAsync();
+    }
+
+    private static string Amount(decimal value) => value > 0.5m ? Fmt.Money(value) : Fmt.None;
+
+    private static IReadOnlyList<ChartColumn> Columns(WithdrawalPlan data)
+        => [.. data.Years.Select(y => new ChartColumn(
+            y.Age.ToString(), $"Age {y.Age}", [y.PreTax, y.Taxable, y.Roth, y.Hsa],
+            [("Tax", Fmt.Money(y.Tax)), ("Penalty", Fmt.Money(y.Penalty)), ("Balance", Fmt.Money(y.Balance))]))];
+}

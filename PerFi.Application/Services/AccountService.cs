@@ -22,6 +22,9 @@ internal class AccountService(
         if (command is null)
             return Result<Account>.Failure("Create account command cannot be null.");
 
+        if (StockError(command.StockPercentage) is { } error)
+            return Result<Account>.Failure(error);
+
         var institution = await institutionRepository.GetInstitutionByIdAsync(command.InstitutionId, cancellationToken);
         if (institution is null)
             return Result<Account>.Failure($"Institution with ID '{command.InstitutionId}' not found.");
@@ -31,7 +34,8 @@ internal class AccountService(
             var account = new Account(command.AccountName, command.Kind)
             {
                 TaxTreatment = command.TaxTreatment,
-                ClosedDate = command.ClosedDate
+                ClosedDate = command.ClosedDate,
+                StockPercentage = command.StockPercentage
             };
             var result = await accountRepository.AddAccountAsync(account, command.InstitutionId, cancellationToken);
 
@@ -49,6 +53,9 @@ internal class AccountService(
 
     public async Task<Result> UpdateAccountAsync(UpdateAccountCommand command, CancellationToken cancellationToken = default)
     {
+        if (StockError(command.StockPercentage) is { } error)
+            return Result.Failure(error);
+
         var existing = await accountRepository.GetAccountByIdAsync(command.AccountId, cancellationToken);
         if (existing is null)
             return Result.Failure($"Account with ID '{command.AccountId}' not found.");
@@ -70,7 +77,8 @@ internal class AccountService(
             var account = new Account(command.AccountId, command.AccountName, command.Kind)
             {
                 TaxTreatment = command.TaxTreatment,
-                ClosedDate = command.ClosedDate
+                ClosedDate = command.ClosedDate,
+                StockPercentage = command.StockPercentage
             };
             return await accountRepository.UpdateAccountAsync(account, command.InstitutionId, cancellationToken);
         }
@@ -79,6 +87,9 @@ internal class AccountService(
             return Result.Failure(ex.Message);
         }
     }
+
+    private static string? StockError(decimal? share)
+        => share is < 0 or > 100 ? "Stocks must be from 0% to 100%." : null;
 
     public async Task<Result> DeleteAccountAsync(int accountId, CancellationToken cancellationToken = default)
         => await accountRepository.DeleteAccountAsync(accountId, cancellationToken);

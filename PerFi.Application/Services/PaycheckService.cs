@@ -33,7 +33,8 @@ internal class PaycheckService(IPaycheckRepository paychecks) : IPaycheckService
 
         try
         {
-            return await paychecks.UpdatePaycheckAsync(ToPaycheck(id, command), Contributions(command), cancellationToken);
+            return await paychecks.UpdatePaycheckAsync(
+                ToPaycheck(id, command), Contributions(command), command.UnlinkedContributionIds, cancellationToken);
         }
         catch (ArgumentException ex)
         {
@@ -67,6 +68,6 @@ internal class PaycheckService(IPaycheckRepository paychecks) : IPaycheckService
 
     private static IReadOnlyList<Contribution>? Contributions(SavePaycheckCommand command)
         => command.Contributions?
-            .Select(c => new Contribution(c.Date ?? command.PayDate, c.Amount, c.Contributor, c.AccountId))
+            .Select(c => new Contribution(c.Date ?? command.PayDate, c.Amount, c.Contributor, c.AccountId) { Id = c.Id ?? 0 })
             .ToList();
 }

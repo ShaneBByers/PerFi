@@ -33,6 +33,8 @@ public sealed class BackupOperationsTestHost : IAsyncDisposable
         _scope = scope;
     }
 
+    public IServiceProvider Services => _scope.ServiceProvider;
+
     public PerFiDbContext DbContext => _scope.ServiceProvider.GetRequiredService<PerFiDbContext>();
 
     public ImportBackupOperation ImportOperation => _scope.ServiceProvider.GetRequiredService<ImportBackupOperation>();

@@ -10,6 +10,7 @@ internal static class AccountMapping
         {
             DisplayOrder = entity.DisplayOrder,
             TaxTreatment = entity.TaxTreatment,
-            ClosedDate = entity.ClosedDate
+            ClosedDate = entity.ClosedDate,
+            StockPercentage = entity.StockPercentage
         };
 }

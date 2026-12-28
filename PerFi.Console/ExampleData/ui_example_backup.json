@@ -1,5 +1,5 @@
 {
- "schemaVersion": "1.9",
+ "schemaVersion": "2.0",
 "paychecks": [
  { "payDate": "2026-12-11", "type": "Regular", "grossAmount": 4615.38,
    "deductions": [ { "type": "FederalTax", "amount": 520 }, { "type": "StateTax", "amount": 180 }, { "type": "SocialSecurity", "amount": 278.08 }, { "type": "Medicare", "amount": 65.03 } ],
@@ -17,7 +17,7 @@
 "extraExpenses": [
  { "name": "Health insurance", "yearlyAmount": 9600, "endAge": 65 }
 ],
-"retirementAssumptions": { "socialSecurityAnnualAmount": 24852, "socialSecurityStartAge": 62, "planToAge": 95, "withdrawalRatePercentage": 4, "stockReturnPercentage": 5, "bondReturnPercentage": 2 },
+"retirementAssumptions": { "socialSecurityAnnualAmount": 24852, "socialSecurityStartAge": 62, "planToAge": 95, "withdrawalRatePercentage": 4, "stockReturnPercentage": 5, "bondReturnPercentage": 2, "filingStatus": "Single", "stateTaxPercentage": 4, "fullMatchPercentage": 5, "yearlyMedicalAmount": 3000 },
 "allocationSteps": [
  { "age": 30, "stockPercentage": 100 },
  { "age": 45, "stockPercentage": 90 },
@@ -25,9 +25,15 @@
  { "age": 55, "stockPercentage": 60 },
  { "age": 65, "stockPercentage": 50 }
 ],
+"retirementScenarios": [
+ { "name": "Retire at 52", "retireAge": 52 },
+ { "name": "Lean travel", "stopAge": 50, "spending": 60000, "stockReturn": 4 }
+],
 "goals": [
  { "name": "Invested $300k", "measure": "AllInvestments", "targetAmount": 300000 },
- { "name": "Retirement $250k", "measure": "RetirementAccounts", "targetAmount": 250000, "targetDate": "2028-01-01" }
+ { "name": "Retirement $250k", "measure": "RetirementAccounts", "targetAmount": 250000, "targetDate": "2028-01-01" },
+ { "name": "HSA $20k", "measure": "HSA", "targetAmount": 20000 },
+ { "name": "Car paid off", "measure": "DebtPayoff", "targetAmount": 0, "institution": "Summit CU", "account": "Car Loan" }
 ],
  "exportedAtUtc": "2026-12-27T00:00:00+00:00",
  "username": "ui-example",
@@ -116,6 +122,7 @@
      "displayOrderInGroup": 0,
      "kind": "Plan401k",
      "taxTreatment": "PreTax",
+     "stockPercentage": 90,
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -172,6 +179,7 @@
      "displayOrderInGroup": 1,
      "kind": "Plan401k",
      "taxTreatment": "Roth",
+     "stockPercentage": 90,
      "contributionPlans": [
       {
        "contributorType": "Self",
@@ -242,6 +250,7 @@
      "displayOrderInGroup": 1,
      "kind": "IRA",
      "taxTreatment": "Roth",
+     "stockPercentage": 100,
      "contributionPlans": []
     },
     {
@@ -249,6 +258,7 @@
      "displayOrderInGroup": 2,
      "kind": "Brokerage",
      "taxTreatment": "Taxable",
+     "stockPercentage": 100,
      "contributionPlans": [
       {
        "contributorType": "Self",

@@ -102,6 +102,7 @@ public sealed class ImportBackupOperation(
             || await dbContext.UserConfigurations.AnyAsync(c => c.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.RetirementAssumptions.AnyAsync(a => a.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.AllocationSteps.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
+            || await dbContext.RetirementScenarios.AnyAsync(s => s.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.RetirementExtraExpenses.AnyAsync(e => e.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Goals.AnyAsync(g => g.UserId == currentUser.UserId, cancellationToken)
             || await dbContext.Paychecks.AnyAsync(p => p.UserId == currentUser.UserId, cancellationToken)
@@ -133,7 +134,7 @@ public sealed class ImportBackupOperation(
         await CreateContributionsAsync(document.Contributions, accountIds, cancellationToken);
         await CreatePaychecksAsync(document.Paychecks ?? [], accountIds, cancellationToken);
 
-        await RestoreGoalsAsync(document.Goals ?? [], cancellationToken);
+        await RestoreGoalsAsync(document.Goals ?? [], accountIds, cancellationToken);
         await RestoreRetirementPlanAsync(document, cancellationToken);
         await RestoreBudgetAsync(document, categoryIds, cancellationToken);
     }
@@ -179,14 +180,28 @@ public sealed class ImportBackupOperation(
             if (result.IsFailure)
                 throw new InvalidOperationException($"Failed to save allocation steps: {result.Error}");
         }
+
+        foreach (var scenario in document.RetirementScenarios ?? [])
+        {
+            var result = await retirementPlanService.SaveScenarioAsync(
+                new RetirementScenario(0, scenario.Name, scenario.RetireAge, scenario.StopAge, scenario.MonthlyAmount,
+                    scenario.Spending, scenario.StockReturn, scenario.BondReturn),
+                cancellationToken);
+            if (result.IsFailure)
+                throw new InvalidOperationException($"Failed to save scenario '{scenario.Name}': {result.Error}");
+        }
     }
 
-    private async Task RestoreGoalsAsync(IReadOnlyList<BackupGoal> goals, CancellationToken cancellationToken)
+    private async Task RestoreGoalsAsync(
+        IReadOnlyList<BackupGoal> goals, IReadOnlyDictionary<string, int> accountIds, CancellationToken cancellationToken)
     {
         foreach (var goal in goals)
         {
+            int? accountId = goal is { Institution: { } institution, Account: { } account }
+                ? accountIds[MakeAccountKey(institution, account)]
+                : null;
             var result = await goalService.CreateAsync(
-                new SaveGoalCommand(goal.Name, ParseEnum(goal.Measure, GoalMeasure.NetWorth), goal.TargetAmount, goal.TargetDate),
+                new SaveGoalCommand(goal.Name, ParseEnum(goal.Measure, GoalMeasure.NetWorth), goal.TargetAmount, goal.TargetDate, accountId),
                 cancellationToken);
 
             if (result.IsFailure)
@@ -344,7 +359,8 @@ public sealed class ImportBackupOperation(
             {
                 var result = await accountService.CreateAccountAsync(
                     new CreateAccountCommand(account.Name, institutionId, ParseEnum(account.Kind, AccountKind.Other),
-                        account.TaxTreatment is null ? null : ParseEnum(account.TaxTreatment, default(TaxTreatment)), account.ClosedDate),
+                        account.TaxTreatment is null ? null : ParseEnum(account.TaxTreatment, default(TaxTreatment)), account.ClosedDate,
+                        account.StockPercentage),
                     cancellationToken);
 
                 if (result.IsFailure || result.Value is null)

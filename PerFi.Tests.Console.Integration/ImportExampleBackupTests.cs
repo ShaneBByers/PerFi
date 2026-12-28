@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using PerFi.Console.Backup;
 using PerFi.Domain.Entities;
@@ -127,6 +128,63 @@ public sealed class ImportExampleBackupTests
         finally
         {
             File.Delete(exportedPath);
+        }
+    }
+
+    [Fact]
+    public async Task ImportThenExport_KeepsWhatSchema20Added()
+    {
+        await using var host = await BackupOperationsTestHost.CreateAsync();
+        await host.ImportOperation.ExecuteAsync(UiFixturePath, BackupOperationsTestHost.Username, dryRun: false);
+
+        var exportedPath = Path.Combine(Path.GetTempPath(), $"perfi-backup-roundtrip-{Guid.NewGuid():N}.json");
+        try
+        {
+            await host.ExportOperation.ExecuteAsync(exportedPath, BackupOperationsTestHost.Username);
+
+            var original = await LoadDocumentAsync(UiFixturePath);
+            var exported = await LoadDocumentAsync(exportedPath);
+
+            Assert.Equal(original.RetirementAssumptions, exported.RetirementAssumptions);
+            Assert.Equal(original.RetirementScenarios!.OrderBy(s => s.Name), exported.RetirementScenarios!.OrderBy(s => s.Name));
+            Assert.Equal(original.Goals!.OrderBy(g => g.Name), exported.Goals!.OrderBy(g => g.Name));
+            static IEnumerable<(string, decimal?)> Stocks(BackupDocument document) => document.Institutions
+                .SelectMany(i => i.Accounts.Select(a => ($"{i.Name}/{a.Name}", a.StockPercentage)))
+                .OrderBy(a => a.Item1);
+            Assert.Equal(Stocks(original), Stocks(exported));
+        }
+        finally
+        {
+            File.Delete(exportedPath);
+        }
+    }
+
+    [Fact]
+    public async Task ImportAsync_WithASchema19File_UsesDefaultsForNewSettings()
+    {
+        await using var host = await BackupOperationsTestHost.CreateAsync();
+        var document = await LoadDocumentAsync(UiFixturePath);
+        var older = JsonNode.Parse(await File.ReadAllTextAsync(UiFixturePath))!.AsObject();
+        older["schemaVersion"] = "1.9";
+        older.Remove("retirementScenarios");
+        older["goals"] = new JsonArray();
+        older["retirementAssumptions"] = JsonNode.Parse(
+            """{ "socialSecurityAnnualAmount": 0, "socialSecurityStartAge": 62, "planToAge": 95, "withdrawalRatePercentage": 4, "stockReturnPercentage": 5, "bondReturnPercentage": 2 }""");
+        var path = Path.Combine(Path.GetTempPath(), $"perfi-backup-older-{Guid.NewGuid():N}.json");
+        await File.WriteAllTextAsync(path, older.ToJsonString());
+
+        try
+        {
+            await host.ImportOperation.ExecuteAsync(path, BackupOperationsTestHost.Username, dryRun: false);
+
+            var saved = await host.DbContext.RetirementAssumptions.SingleAsync();
+            Assert.Equal((12m, 60m, 17m, 6m), (saved.BracketToFillPercentage, saved.AssumedBasisPercentage,
+                saved.StockVolatilityPercentage, saved.BondVolatilityPercentage));
+            Assert.Equal(document.Institutions.Sum(i => i.Accounts.Count), await host.DbContext.Accounts.CountAsync());
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

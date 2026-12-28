@@ -49,6 +49,7 @@ internal class PaycheckRepository(PerFiDbContext dbContext, ICurrentUserService 
     public async Task<Result> UpdatePaycheckAsync(
         Paycheck paycheck,
         IReadOnlyList<Contribution>? contributions,
+        IReadOnlyList<int>? unlinkedIds = null,
         CancellationToken cancellationToken = default)
     {
         var entity = await dbContext.Paychecks
@@ -62,12 +63,15 @@ internal class PaycheckRepository(PerFiDbContext dbContext, ICurrentUserService 
         if (await ExistsAsync(paycheck, cancellationToken))
             return Result.Failure(Duplicate(paycheck));
 
-        if (contributions is not null)
+        // Contributions dated on the old pay date move with it; ones kept on another day stay there.
+        if (contributions is null)
         {
-            dbContext.Contributions.RemoveRange(entity.Contributions);
-            entity.Contributions = [];
-            if (await LinkAsync(entity, contributions, cancellationToken) is { } error)
-                return Result.Failure(error);
+            foreach (var contribution in entity.Contributions.Where(c => c.Date == entity.PayDate))
+                contribution.Date = paycheck.PayDate;
+        }
+        else if (await SyncAsync(entity, contributions, unlinkedIds ?? [], cancellationToken) is { } error)
+        {
+            return Result.Failure(error);
         }
 
         // Deductions are matched by type so the unique index is never broken mid-save.
@@ -121,14 +125,8 @@ internal class PaycheckRepository(PerFiDbContext dbContext, ICurrentUserService 
     // Adds the contributions to the paycheck, or returns why one of them can't be.
     private async Task<string?> LinkAsync(PaycheckEntity entity, IReadOnlyList<Contribution> contributions, CancellationToken cancellationToken)
     {
-        var accountIds = contributions.Select(c => c.AccountId).Distinct().ToList();
-        var owned = await dbContext.Accounts
-            .Where(a => accountIds.Contains(a.Id) && a.Institution.UserId == currentUserService.UserId)
-            .Select(a => a.Id)
-            .ToListAsync(cancellationToken);
-
-        if (accountIds.Except(owned).FirstOrDefault() is var missing and > 0)
-            return $"Account with ID '{missing}' not found.";
+        if (await AccountErrorAsync(contributions, cancellationToken) is { } error)
+            return error;
 
         entity.Contributions.AddRange(contributions.Select(c => new ContributionEntity
         {
@@ -139,5 +137,63 @@ internal class PaycheckRepository(PerFiDbContext dbContext, ICurrentUserService 
         }));
 
         return null;
+    }
+
+    // Makes the linked contributions match the list, matched by ID.
+    private async Task<string?> SyncAsync(
+        PaycheckEntity entity,
+        IReadOnlyList<Contribution> contributions,
+        IReadOnlyList<int> unlinkedIds,
+        CancellationToken cancellationToken)
+    {
+        if (await AccountErrorAsync(contributions, cancellationToken) is { } error)
+            return error;
+
+        var ids = contributions.Where(c => c.Id > 0).Select(c => c.Id).ToList();
+        if (ids.Distinct().Count() != ids.Count)
+            return "Each contribution can appear only once.";
+
+        // Only your own contributions that are free or already on this paycheck can be named.
+        var named = await dbContext.Contributions
+            .Where(c => ids.Contains(c.Id) && c.Account.Institution.UserId == currentUserService.UserId
+                && (c.PaycheckId == null || c.PaycheckId == entity.Id))
+            .ToListAsync(cancellationToken);
+        if (named.Count != ids.Count)
+            return "A contribution was not found or is part of another paycheck.";
+
+        foreach (var existing in entity.Contributions.Where(c => !ids.Contains(c.Id)).ToList())
+        {
+            entity.Contributions.Remove(existing);
+            if (unlinkedIds.Contains(existing.Id))
+                existing.PaycheckId = null;
+            else
+                dbContext.Contributions.Remove(existing);
+        }
+
+        foreach (var contribution in contributions)
+        {
+            var target = contribution.Id > 0 ? named.First(c => c.Id == contribution.Id) : new ContributionEntity();
+            target.Date = contribution.Date;
+            target.Amount = contribution.Amount;
+            target.Contributor = contribution.Contributor;
+            target.AccountId = contribution.AccountId;
+            if (!entity.Contributions.Contains(target))
+                entity.Contributions.Add(target);
+        }
+
+        return null;
+    }
+
+    private async Task<string?> AccountErrorAsync(IReadOnlyList<Contribution> contributions, CancellationToken cancellationToken)
+    {
+        var accountIds = contributions.Select(c => c.AccountId).Distinct().ToList();
+        var owned = await dbContext.Accounts
+            .Where(a => accountIds.Contains(a.Id) && a.Institution.UserId == currentUserService.UserId)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+        return accountIds.Except(owned).FirstOrDefault() is var missing and > 0
+            ? $"Account with ID '{missing}' not found."
+            : null;
     }
 }

@@ -29,6 +29,7 @@ internal static class HomeCalculator
             new HomeInvested(year.Year, year.SoFar.Total, year.FullYear.Total, year.FullYear.YourRate, year.FullYear.TotalRate),
             new HomeSpending(spending.Month, spending.Total, spending.Difference, SpendingCalculator.Movers(spending, Movers)),
             new HomeRetirement(retirement.RetirementAge, retirement.Value, retirement.IncomeVsSalary,
-                retirement.StopInvesting?.BudgetAge, retirement.StopInvesting?.SalaryAge));
+                retirement.StopInvesting?.BudgetAge, retirement.StopInvesting?.SalaryAge,
+                AllocationCalculator.Status(data, ledger).Rebalance));
     }
 }

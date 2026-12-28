@@ -49,7 +49,7 @@ public class AccountsController(
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate);
+        var command = new CreateAccountCommand(request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate, request.StockPercentage);
         var result = await accountService.CreateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)
@@ -70,7 +70,7 @@ public class AccountsController(
         if (validationErrors.Count > 0)
             return BadRequest(validationErrors.ToValidationProblemDetails());
 
-        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate);
+        var command = new UpdateAccountCommand(id, request.AccountName, request.InstitutionId, request.Kind, request.TaxTreatment, request.ClosedDate, request.StockPercentage);
         var result = await accountService.UpdateAccountAsync(command, HttpContext.RequestAborted);
 
         if (result.IsFailure)

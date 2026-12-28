@@ -7,11 +7,19 @@
     @if (data.Income is { } income)
     {
         <Card Title="@($"Income at {data.RetirementAge}")">
-            <Side><span class="small muted">today’s dollars · federal only</span></Side>
+            <Side><span class="small muted">today’s dollars</span></Side>
             <ChildContent>
                 <div class="stats">
                     <Stat Label="Before tax" Value="@Fmt.Money(income.BeforeTax)" />
-                    <Stat Label="Federal tax" Value="@Fmt.Money(income.Tax)" />
+                    @if (income.SocialSecurity > 0)
+                    {
+                        <Stat Label="Social Security" Value="@Fmt.Money(income.SocialSecurity)" />
+                    }
+                    <Stat Label="Tax" Value="@Fmt.Money(income.Tax)" />
+                    @if (income.Penalty > 0)
+                    {
+                        <Stat Label="Penalty" Value="@Fmt.Money(income.Penalty)" Tone="down" />
+                    }
                     <Stat Label="After tax" Value="@Fmt.Money(income.AfterTax)" />
                     <Stat Label="Budget" Value="@Fmt.Money(data.Retired)" />
                     <Stat Label="@(income.Surplus >= 0 ? "Surplus" : "Short")" Value="@Fmt.Money(Math.Abs(income.Surplus))"

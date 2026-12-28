@@ -11,4 +11,6 @@ public sealed record GoalProgress(
     decimal Percent,
     bool Reached,
     DateOnly? Estimate,
-    bool? OnTrack);
+    bool? OnTrack,
+    int? AccountId,
+    string? AccountName);

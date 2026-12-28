@@ -58,7 +58,8 @@
 
 @code {
     private static readonly IReadOnlyList<(string Value, string Text)> Series =
-        [.. Enum.GetValues<GoalMeasure>().Select(measure => (measure.ToString(), Labels.Measure(measure)))];
+        [.. new[] { GoalMeasure.NetWorth, GoalMeasure.AllInvestments, GoalMeasure.RetirementAccounts }
+            .Select(measure => (measure.ToString(), Labels.Measure(measure)))];
 
     private GoalMeasure _series = GoalMeasure.NetWorth;
 

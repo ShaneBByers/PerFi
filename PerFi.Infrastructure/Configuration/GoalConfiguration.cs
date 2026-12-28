@@ -20,6 +20,11 @@ internal sealed class GoalConfiguration : IEntityTypeConfiguration<GoalEntity>
 
         entity.HasLookup<GoalEntity, GoalMeasure>(nameof(GoalEntity.Measure));
 
+        entity.HasOne(goal => goal.Account)
+            .WithMany()
+            .HasForeignKey(goal => goal.AccountId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         entity.HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(goal => goal.UserId)

@@ -13,7 +13,9 @@ public sealed record PaycheckSummary(
     PaycheckType Type,
     PaycheckBreakdown Breakdown,
     IReadOnlyList<PaycheckDeduction> Deductions,
-    IReadOnlyList<PaycheckContribution> Contributions);
+    IReadOnlyList<PaycheckContribution> Contributions,
+    // One-off contributions dated near the pay date that can be moved onto this paycheck.
+    IReadOnlyList<ContributionEntry> Linkable);
 
 // PlanAmount is set only when the recorded amount differs from the plan.
 public sealed record PaycheckContribution(
@@ -24,7 +26,8 @@ public sealed record PaycheckContribution(
     ContributionContributorType Contributor,
     decimal Amount,
     decimal? PlanAmount,
-    bool IsRoth);
+    bool IsRoth,
+    DateOnly Date);
 
 // Gross = PreTax + Taxes + Roth + Other + TakeHome. Invested and Saved come out of take-home.
 public sealed record PaycheckBreakdown(

@@ -17,7 +17,9 @@ public sealed record BudgetLine(int CategoryId, string Name, decimal Today, deci
 // Yearly income at retirement. ShareUsed is the budget as a percentage of after-tax income.
 public sealed record RetirementIncome(
     decimal BeforeTax,
+    decimal SocialSecurity,
     decimal Tax,
+    decimal Penalty,
     decimal AfterTax,
     decimal Surplus,
     decimal? ShareUsed,

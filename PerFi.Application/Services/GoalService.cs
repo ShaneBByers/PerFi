@@ -8,7 +8,7 @@ using PerFi.Domain.Results;
 
 namespace PerFi.Application.Services;
 
-internal class GoalService(IGoalRepository goals, FinanceDataLoader loader) : IGoalService
+internal class GoalService(IGoalRepository goals, FinanceDataLoader loader, IAccountRepository accounts) : IGoalService
 {
     public Task<IReadOnlyList<Goal>> GetGoalsAsync(CancellationToken cancellationToken = default)
         => goals.GetAllAsync(cancellationToken);
@@ -21,6 +21,9 @@ internal class GoalService(IGoalRepository goals, FinanceDataLoader loader) : IG
 
     public async Task<Result<int>> CreateAsync(SaveGoalCommand command, CancellationToken cancellationToken = default)
     {
+        if (await AccountErrorAsync(command, cancellationToken) is { } error)
+            return Result<int>.Failure(error);
+
         try
         {
             return await goals.AddAsync(ToGoal(command), cancellationToken);
@@ -33,6 +36,9 @@ internal class GoalService(IGoalRepository goals, FinanceDataLoader loader) : IG
 
     public async Task<Result> UpdateAsync(int id, SaveGoalCommand command, CancellationToken cancellationToken = default)
     {
+        if (await AccountErrorAsync(command, cancellationToken) is { } error)
+            return Result.Failure(error);
+
         try
         {
             var goal = ToGoal(command);
@@ -48,6 +54,21 @@ internal class GoalService(IGoalRepository goals, FinanceDataLoader loader) : IG
     public Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default)
         => goals.DeleteAsync(id, cancellationToken);
 
+    private async Task<string?> AccountErrorAsync(SaveGoalCommand command, CancellationToken cancellationToken)
+    {
+        if (!Goal.IsAboutOneAccount(command.Measure) || command.AccountId is not { } id)
+            return null;
+
+        var account = await accounts.GetAccountByIdAsync(id, cancellationToken);
+        if (account is null)
+            return $"Account with ID '{id}' not found.";
+
+        if (Goal.Fits(command.Measure, account.Kind))
+            return null;
+
+        return command.Measure == GoalMeasure.DebtPayoff ? "Choose a debt account." : "Use a debt payoff goal for a debt.";
+    }
+
     private static Goal ToGoal(SaveGoalCommand command)
-        => new(command.Name, command.Measure, command.TargetAmount, command.TargetDate);
+        => new(command.Name, command.Measure, command.TargetAmount, command.TargetDate, command.AccountId);
 }

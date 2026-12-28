@@ -3,6 +3,43 @@
 @inject EditApiClient Edits
 @inject IToastService Toasts
 
+<Card Title="Actual">
+    <Loader T="AllocationStatus" Load="LoadStatusAsync" Context="status">
+        @if (status.Stocks is null)
+        {
+            <a href="settings/accounts">Add stock % to accounts</a>
+        }
+        else
+        {
+            <div class="stats">
+                <Stat Label="Stocks" Value="@Percent(status.Stocks)" />
+                <Stat Label="Plan" Value="@Percent(status.Plan)" />
+                <Stat Label="Off plan" Value="@Points(status.Difference)" Tone="@(status.Rebalance ? "warn" : null)" />
+                @if (status.Coverage < 100)
+                {
+                    <Stat Label="Covered" Value="@Percent(status.Coverage)" />
+                }
+            </div>
+            @if (status.Rebalance)
+            {
+                <span class="pf-badge plan">Rebalance</span>
+            }
+            <table class="pf-table">
+                <tr><th>Account</th><th class="num">Balance</th><th class="num">Stocks</th><th class="num">Off plan</th></tr>
+                @foreach (var account in status.Accounts)
+                {
+                    <tr>
+                        <td>@account.Name</td>
+                        <td class="num">@Fmt.Money(account.Balance)</td>
+                        <td class="num">@Percent(account.Stocks)</td>
+                        <td class="num">@Points(account.Difference)</td>
+                    </tr>
+                }
+            </table>
+        }
+    </Loader>
+</Card>
+
 <Loader @ref="_loader" T="RetirementSettings" Load="LoadAsync" Context="settings">
     <Card Title="Allocation plan">
         <Side><span class="small muted">returns after inflation</span></Side>
@@ -10,6 +47,8 @@
             <div class="pf-inputs">
                 <label class="input"><span class="label">Stocks return %</span><input inputmode="decimal" @bind="_stocks" /></label>
                 <label class="input"><span class="label">Bonds return %</span><input inputmode="decimal" @bind="_bonds" /></label>
+                <label class="input"><span class="label">Stocks volatility %</span><input inputmode="decimal" @bind="_stockVolatility" /></label>
+                <label class="input"><span class="label">Bonds volatility %</span><input inputmode="decimal" @bind="_bondVolatility" /></label>
             </div>
             <table class="pf-table">
                 <tr><th>From age</th><th class="num">Stocks %</th><th></th></tr>
@@ -44,7 +83,16 @@
     private List<Step> _steps = [];
     private string _stocks = string.Empty;
     private string _bonds = string.Empty;
+    private string _stockVolatility = string.Empty;
+    private string _bondVolatility = string.Empty;
     private bool _saving;
+
+    private Task<AllocationStatus> LoadStatusAsync() => Insights.GetAsync<AllocationStatus>("api/retirement/allocation");
+
+    private static string Percent(decimal? share) => share is { } value ? $"{Math.Round(value)}%" : Fmt.None;
+
+    private static string Points(decimal? difference)
+        => difference is { } value ? $"{(value > 0 ? "+" : "")}{Math.Round(value)} pts" : Fmt.None;
 
     private async Task<RetirementSettings> LoadAsync()
     {
@@ -52,6 +100,8 @@
         _saved = settings.Assumptions;
         _stocks = Fmt.Number(_saved.StockReturnPercentage);
         _bonds = Fmt.Number(_saved.BondReturnPercentage);
+        _stockVolatility = Fmt.Number(_saved.StockVolatilityPercentage);
+        _bondVolatility = Fmt.Number(_saved.BondVolatilityPercentage);
         _steps = [.. settings.Allocation.OrderBy(s => s.Age).Select(s => new Step { Age = s.Age.ToString(), Stocks = Fmt.Number(s.StockPercentage) })];
         return settings;
     }
@@ -63,7 +113,9 @@
 
     private async Task SaveAsync()
     {
-        if (!Fmt.TryReadAmount(_stocks, out var stocks) || !Fmt.TryReadAmount(_bonds, out var bonds))
+        if (!Fmt.TryReadAmount(_stocks, out var stocks) || !Fmt.TryReadAmount(_bonds, out var bonds)
+            || !Fmt.TryReadAmount(_stockVolatility, out var stockVolatility)
+            || !Fmt.TryReadAmount(_bondVolatility, out var bondVolatility))
         {
             Toasts.ShowError("Check the returns.");
             return;
@@ -83,7 +135,11 @@
 
         _saving = true;
         var result = await Edits.PutAsync("api/retirement/assumptions",
-            _saved with { StockReturnPercentage = stocks, BondReturnPercentage = bonds });
+            _saved with
+            {
+                StockReturnPercentage = stocks, BondReturnPercentage = bonds,
+                StockVolatilityPercentage = stockVolatility, BondVolatilityPercentage = bondVolatility
+            });
         if (result.IsSuccess)
             result = await Edits.PutAsync("api/retirement/allocation", steps);
         _saving = false;

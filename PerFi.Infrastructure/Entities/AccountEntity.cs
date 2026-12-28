@@ -12,6 +12,7 @@ public class AccountEntity
     public AccountKind Kind { get; set; }
     public TaxTreatment? TaxTreatment { get; set; }
     public DateOnly? ClosedDate { get; set; }
+    public decimal? StockPercentage { get; set; }
     public ICollection<AccountBalanceEntity> AccountBalances { get; set; } = [];
     public ICollection<TransactionEntity> Transactions { get; set; } = [];
     public ICollection<ContributionEntity> Contributions { get; set; } = [];

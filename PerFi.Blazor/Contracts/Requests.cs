@@ -7,13 +7,14 @@ public sealed record UpdateInstitutionRequest(string InstitutionName);
 public sealed record ReorderInstitutionsRequest(IReadOnlyList<int> OrderedInstitutionIds);
 
 public sealed record CreateAccountRequest(
-    string AccountName, int InstitutionId, AccountKind Kind, TaxTreatment? TaxTreatment, DateOnly? ClosedDate);
+    string AccountName, int InstitutionId, AccountKind Kind, TaxTreatment? TaxTreatment, DateOnly? ClosedDate, decimal? StockPercentage);
 public sealed record UpdateAccountRequest(
-    string AccountName, int InstitutionId, AccountKind Kind, TaxTreatment? TaxTreatment, DateOnly? ClosedDate);
+    string AccountName, int InstitutionId, AccountKind Kind, TaxTreatment? TaxTreatment, DateOnly? ClosedDate, decimal? StockPercentage);
 public sealed record ReorderAccountsRequest(IReadOnlyList<int> OrderedAccountIds);
 
 public sealed record CreateFinanceSnapshotRequest(DateOnly SnapshotDate, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap);
 public sealed record UpdateFinanceSnapshotRequest(DateOnly SnapshotDate, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap);
+public sealed record SnapshotCellUpdateRequest(int SnapshotId, int AccountId, decimal Balance);
 
 public sealed record CreateContributionRequest(DateOnly Date, decimal Amount, ContributionContributorType Contributor, int AccountId);
 public sealed record UpdateContributionRequest(DateOnly Date, decimal Amount, ContributionContributorType Contributor, int AccountId);
