@@ -207,7 +207,6 @@
                                                     <td>@account.ExpectedAnnualGrowthPercentage.ToString("0.####")%</td>
                                                     <td class="text-end">
                                                         <div class="row-actions">
-                                                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => OpenContributionsModalAsync(account.Id)">Contributions</button>
                                                             <button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => StartEditAccount(account)">Edit</button>
                                                             <button class="btn btn-sm btn-outline-danger" type="button" @onclick="() => DeleteAccountAsync(account.Id)">Delete</button>
                                                         </div>

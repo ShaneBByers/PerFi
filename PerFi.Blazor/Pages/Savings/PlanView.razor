@@ -1,0 +1,359 @@
+@using System.Globalization
+@inject InsightsApiClient Insights
+@inject IAccountContributionPlansApiClient Plans
+@inject IToastService Toasts
+@inject IJSRuntime JS
+
+<Loader @ref="_loader" T="PlanOverview" Load="Load" Context="data">
+    <section class="pf-card">
+        <div class="stats">
+            <Stat Label="You / year" Value="@Fmt.Money(data.YouPerYear)" />
+            <Stat Label="Employer / year" Value="@Fmt.Money(data.EmployerPerYear)" />
+            <Stat Label="Total / year" Value="@Fmt.Money(data.TotalPerYear)" />
+        </div>
+    </section>
+
+    <Card Title="Current elections">
+        <Side><span class="small muted">match Fidelity and payroll</span></Side>
+        <ChildContent>
+            @Head()
+            @foreach (var line in data.Lines.Where(l => l.Kind != AccountKind.Hysa))
+            {
+                @Row(line)
+            }
+            @if (_form is null)
+            {
+                <button type="button" @onclick="() => StartNew(data)" disabled="@(data.Accounts.Count == 0)">Add plan</button>
+            }
+            else if (_line is null)
+            {
+                @Editor(data)
+            }
+        </ChildContent>
+    </Card>
+
+    @if (data.Lines.Any(l => l.Kind == AccountKind.Hysa))
+    {
+        <section class="pf-card quiet">
+            <details open="@(_line?.Kind == AccountKind.Hysa)">
+                <summary>HYSA · @Fmt.Money(data.HysaPerYear) / year</summary>
+                @Head()
+                @foreach (var line in data.Lines.Where(l => l.Kind == AccountKind.Hysa))
+                {
+                    @Row(line)
+                }
+            </details>
+        </section>
+    }
+</Loader>
+
+@code {
+    private Loader<PlanOverview> _loader = default!;
+    private PlanForm? _form;
+    private PlanLine? _line;
+    private PlanPreview? _preview;
+    private int _previewVersion;
+    private bool _saving;
+
+    private Task<PlanOverview> Load() => Insights.GetAsync<PlanOverview>("api/savings/plan");
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private static string AmountText(AccountContributionPlanResponse? row)
+    {
+        if (row is null)
+            return "Off";
+
+        var parts = new List<string>();
+        if (row.PercentagePerPayCycle != 0) parts.Add($"{Fmt.Number(row.PercentagePerPayCycle)}%");
+        if (row.DollarAmountPerPayCycle != 0) parts.Add(Fmt.Money(row.DollarAmountPerPayCycle));
+        if (row.PercentageAnnual != 0) parts.Add($"{Fmt.Number(row.PercentageAnnual)}% yearly");
+        if (row.DollarAmountAnnual != 0) parts.Add($"{Fmt.Money(row.DollarAmountAnnual)} yearly");
+
+        return parts.Count == 0 ? "Off" : string.Join(" + ", parts);
+    }
+
+    private static string Name(PlanLine line)
+        => line.Contributor == ContributionContributorType.Self ? line.AccountName : $"{line.AccountName} · {Labels.Contributor(line.Contributor)}";
+
+    private static RenderFragment Head() => __builder =>
+    {
+        <div class="plan-row head-row">
+            <span class="label">Account</span>
+            <span class="label num">Now</span>
+            <span class="label num hide-phone">Each</span>
+            <span class="label num hide-phone">Yearly</span>
+            <span class="label num hide-phone">Next</span>
+            <span></span>
+        </div>
+    };
+
+    private RenderFragment Row(PlanLine line) => __builder =>
+    {
+        var open = _line is not null && _line.AccountId == line.AccountId && _line.Contributor == line.Contributor;
+
+        <div @key="(line.AccountId, line.Contributor)">
+            <div class="plan-row">
+                <span>
+                    <span class="dot" style="background:@Labels.KindColor(line.Kind)"></span>@line.AccountName
+                    @if (line.Contributor != ContributionContributorType.Self)
+                    {
+                        <span class="muted small"> @Labels.Contributor(line.Contributor)</span>
+                    }
+                </span>
+                <span class="num">@AmountText(line.Current)</span>
+                <span class="num hide-phone">@Fmt.Money(line.PerPaycheck)<div class="small muted">paycheck</div></span>
+                <span class="num hide-phone">@Fmt.Money(line.PerYear)<div class="small muted">year</div></span>
+                <span class="num small hide-phone @(line.Next is null ? "muted" : "warn")">@(line.Next is { } next ? $"{Fmt.Date(next.EffectiveDate)} → {AmountText(next)}" : "—")</span>
+                <button type="button" @onclick="() => Start(line)">Change</button>
+            </div>
+            @if (open)
+            {
+                @Editor(null)
+            }
+        </div>
+    };
+
+    private RenderFragment Editor(PlanOverview? adding) => __builder =>
+    {
+        var form = _form!;
+        var request = form.ToRequest();
+
+        <div class="editor">
+            @if (_line is not null)
+            {
+                <b>Record a change · @Name(_line)</b>
+            }
+            else if (adding is not null)
+            {
+                <label class="field"><span class="label">Account</span>
+                    <select value="@form.AccountId" @onchange="args => ChangeAsync(() => form.AccountId = int.Parse(args.Value!.ToString()!))">
+                        @foreach (var account in adding.Accounts)
+                        {
+                            <option value="@account.AccountId">@account.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field"><span class="label">By</span>
+                    <select value="@form.Contributor" @onchange="args => ChangeAsync(() => form.Contributor = Enum.Parse<ContributionContributorType>(args.Value!.ToString()!))">
+                        @foreach (var contributor in Enum.GetValues<ContributionContributorType>())
+                        {
+                            <option value="@contributor">@Labels.Contributor(contributor)</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (form.Advanced)
+            {
+                @for (var i = 0; i < PlanForm.FieldLabels.Count; i++)
+                {
+                    var index = i;
+                    <label class="field"><span class="label">@PlanForm.FieldLabels[index]</span>
+                        <span class="inline"><input inputmode="decimal" value="@form.Fields[index]" @oninput="args => ChangeAsync(() => form.Fields[index] = args.Value?.ToString() ?? string.Empty)" /></span>
+                    </label>
+                }
+            }
+            else
+            {
+                <label class="field"><span class="label">Amount</span>
+                    <span class="inline">
+                        <input inputmode="decimal" value="@form.Amount" @oninput="args => ChangeAsync(() => form.Amount = args.Value?.ToString() ?? string.Empty)" />
+                        <select aria-label="Unit" value="@form.Unit" @onchange="args => ChangeAsync(() => form.Unit = args.Value!.ToString()!)">
+                            <option value="$">$</option>
+                            <option value="%">% of salary</option>
+                        </select>
+                    </span>
+                </label>
+                <label class="field"><span class="label">How often</span>
+                    <span class="inline">
+                        <select value="@form.Every" @onchange="args => ChangeAsync(() => form.Every = args.Value!.ToString()!)">
+                            <option value="paycheck">Every paycheck</option>
+                            <option value="year">Once a year</option>
+                        </select>
+                    </span>
+                </label>
+                <label class="field"><span class="label">Yearly increase</span>
+                    <span class="inline">
+                        <input inputmode="decimal" value="@form.Increase" @oninput="args => ChangeAsync(() => form.Increase = args.Value?.ToString() ?? string.Empty)" />
+                        <select aria-label="Increase unit" value="@form.IncreaseUnit" @onchange="args => ChangeAsync(() => form.IncreaseUnit = args.Value!.ToString()!)">
+                            <option value="%">%</option>
+                            <option value="$">$</option>
+                        </select>
+                    </span>
+                </label>
+                <button type="button" class="small-button" @onclick="form.OpenAdvanced">Advanced</button>
+            }
+            <label class="field"><span class="label">Effective</span>
+                <span class="inline">
+                    <input type="date" value="@form.EffectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="args => ChangeDateAsync(args.Value?.ToString())" />
+                </span>
+            </label>
+
+            <div class="preview">
+                @if (request is null)
+                {
+                    <span class="warn">Check amounts</span>
+                }
+                else if (_preview is { } preview)
+                {
+                    <div class="stats">
+                        <Stat Label="@(form.Every == "year" && !form.Advanced ? "First paycheck" : "Per paycheck")" Value="@Fmt.Money(preview.PerPaycheck)" />
+                        <Stat Label="Per year" Value="@Fmt.Money(preview.PerYear)" />
+                    </div>
+                    @if (preview.Limit is { } limit)
+                    {
+                        <Meter Label="@($"{Labels.Kind(preview.Kind)} limit")" Used="preview.LimitUsed" Total="limit"
+                               Text="@($"{Fmt.Short(preview.LimitUsed)} / {Fmt.Short(limit)}")" Color="@(preview.LimitUsed > limit + 1 ? "var(--down)" : "var(--up)")" />
+                    }
+                }
+                else
+                {
+                    <span class="muted">—</span>
+                }
+            </div>
+
+            <div class="pf-row wrap">
+                <button type="button" @onclick="StopAsync" disabled="@_saving">Stop contributing</button>
+                <span class="pf-row">
+                    <button type="button" @onclick="Close">Cancel</button>
+                    <button type="button" class="primary" @onclick="() => SaveAsync(request!)" disabled="@(_saving || request is null)">Save</button>
+                </span>
+            </div>
+
+            @if (_line is not null)
+            {
+                <div class="table-wrap">
+                    <table class="pf-table">
+                        <tr><th>Effective</th><th class="num">Amount</th><th></th></tr>
+                        @foreach (var row in _line.Rows.Reverse())
+                        {
+                            <tr>
+                                <td>@Fmt.FullDate(row.EffectiveDate) @if (row.EffectiveDate > Today) { <span class="pf-badge">Upcoming</span> }</td>
+                                <td class="num">@AmountText(row)</td>
+                                <td class="num"><button type="button" class="small-button" aria-label="Remove this change" @onclick="() => RemoveAsync(row)">Remove</button></td>
+                            </tr>
+                        }
+                    </table>
+                </div>
+            }
+        </div>
+    };
+
+    private Task Start(PlanLine line)
+    {
+        _line = line;
+        var source = line.Next ?? line.Current;
+        _form = PlanForm.From(source, line.AccountId, line.Contributor, line.Next?.EffectiveDate ?? Today);
+        return PreviewAsync();
+    }
+
+    private void StartNew(PlanOverview data)
+    {
+        _line = null;
+        _preview = null;
+        _form = PlanForm.From(null, data.Accounts[0].AccountId, ContributionContributorType.Self, Today);
+    }
+
+    private void Close()
+    {
+        _form = null;
+        _line = null;
+        _preview = null;
+    }
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        return PreviewAsync();
+    }
+
+    private Task ChangeDateAsync(string? text)
+    {
+        if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return Task.CompletedTask;
+
+        return ChangeAsync(() => _form!.EffectiveDate = date);
+    }
+
+    // The API works out the preview so it matches the projection.
+    private async Task PreviewAsync()
+    {
+        var version = ++_previewVersion;
+        await Task.Delay(200);
+        if (version != _previewVersion || _form?.ToRequest() is not { } request)
+            return;
+
+        try
+        {
+            var preview = await Insights.PreviewPlanAsync(new { _form.AccountId, Plan = request });
+            if (version == _previewVersion)
+                _preview = preview;
+        }
+        catch (HttpRequestException)
+        {
+            _preview = null;
+        }
+    }
+
+    private Task StopAsync() => SaveAsync(_form!.Stopped());
+
+    // A second change on the same date replaces that row instead of adding another.
+    private async Task SaveAsync(CreateAccountContributionPlanRequest request)
+    {
+        var accountId = _form!.AccountId;
+        _saving = true;
+
+        try
+        {
+            var existing = (await Plans.GetAllByAccountIdAsync(accountId))
+                .FirstOrDefault(p => p.ContributorType == request.ContributorType && p.EffectiveDate == request.EffectiveDate);
+
+            var result = existing is null
+                ? await Plans.CreateAsync(accountId, request)
+                : await Plans.UpdateAsync(accountId, existing.Id, new UpdateAccountContributionPlanRequest(
+                    request.ContributorType, request.EffectiveDate,
+                    request.DollarAmountPerPayCycle, request.DollarAmountPerPayCycleAnnualIncrease,
+                    request.DollarAmountAnnual, request.DollarAmountAnnualIncrease,
+                    request.PercentagePerPayCycle, request.PercentagePerPayCycleAnnualIncrease,
+                    request.PercentageAnnual, request.PercentageAnnualIncrease));
+
+            if (!result.IsSuccess)
+            {
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+                return;
+            }
+
+            Toasts.ShowSuccess("Saved");
+            Close();
+            await _loader.ReloadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t save.");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task RemoveAsync(AccountContributionPlanResponse row)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Remove the change from {Fmt.FullDate(row.EffectiveDate)}?"))
+            return;
+
+        try
+        {
+            var result = await Plans.DeleteAsync(row.AccountId, row.Id);
+            if (!result.IsSuccess)
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+
+            Close();
+            await _loader.ReloadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t remove.");
+        }
+    }
+}

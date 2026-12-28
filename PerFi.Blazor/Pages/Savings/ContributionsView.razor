@@ -1,0 +1,286 @@
+@using System.Globalization
+@inject InsightsApiClient Insights
+@inject IContributionsApiClient Contributions
+@inject IAccountsApiClient AccountsApi
+@inject IToastService Toasts
+@inject IJSRuntime JS
+
+<Loader @ref="_loader" T="ContributionsYear" Key="@(Year?.ToString() ?? "default")" Load="Load" Context="data">
+    <section class="pf-card">
+        <div class="tiles">
+            @Tile(data.InProgress ? "Invested so far" : "Invested", Fmt.Money(data.SoFar.Total),
+                data.InProgress ? $"{Fmt.Money(data.FullYear.Total)} full year" : $"{data.Paychecks} entries")
+            @Tile("Savings rate", Fmt.Rate(data.FullYear.YourRate), "yours")
+            @Tile("With employer", Fmt.Rate(data.FullYear.TotalRate), $"employer {Fmt.Rate(data.FullYear.EmployerRate)}")
+        </div>
+    </section>
+
+    <div class="grid2">
+        <Card Title="Pace">
+            @if (data.Pace.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <SeriesChart Label="@($"Invested through {data.Year}")" FromZero="true" Height="230"
+                             Labels="@([.. data.Pace.Select(p => Fmt.MonthName(p.PayDate))])"
+                             Titles="@([.. data.Pace.Select(p => Fmt.Date(p.PayDate))])"
+                             Series="PaceLines(data)" />
+            }
+        </Card>
+        <Card Title="@(data.Limits.Any(l => l.Limit is not null) ? "Limits" : "Toward limits")">
+            @if (data.Limits.Count == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            @foreach (var limit in data.Limits)
+            {
+                if (limit.Limit is { } amount)
+                {
+                    <Meter Label="@Labels.Kind(limit.Kind)" Used="limit.Used" Total="amount" Text="@($"{Fmt.Short(limit.Used)} / {Fmt.Short(amount)}")" />
+                    <div class="small muted under">
+                        @(limit.Remaining < -1 ? $"Over by {Fmt.Money(-limit.Remaining)}" : limit.Remaining <= 1 ? "On pace to max" : $"{Fmt.Money(limit.Remaining)} under at this pace")
+                    </div>
+                }
+                else
+                {
+                    <Line Label="@Labels.Kind(limit.Kind)" Value="@Fmt.Money(limit.Used)" />
+                }
+            }
+        </Card>
+    </div>
+
+    <Card Title="By month">
+        <BarChart Label="Contributions per month" TotalName="Total" Height="220" Series="KindKeys(data)" Columns="MonthColumns(data)" />
+    </Card>
+
+    <Card Title="By year">
+        <BarChart Label="Contributions per year" TotalName="Total" Height="200"
+                  Series="@([new("You", "var(--you)"), new("Employer", "var(--employer)")])"
+                  Columns="@([.. data.ByYear.Select(y => new ChartColumn(y.Year.ToString(), y.Year.ToString(), [y.You, y.Employer], [("Savings rate", Fmt.Rate(y.YourRate))]))])" />
+    </Card>
+
+    <section class="pf-card">
+        <details>
+            <summary><b>Numbers</b></summary>
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr><th></th><th class="num">So far</th><th class="num">% of gross</th><th class="num">Full year</th><th class="num">% of gross</th></tr>
+                    <tr><td>You</td><td class="num">@Fmt.Money(data.SoFar.You)</td><td class="num">@Fmt.Rate(data.SoFar.YourRate)</td><td class="num">@Fmt.Money(data.FullYear.You)</td><td class="num">@Fmt.Rate(data.FullYear.YourRate)</td></tr>
+                    <tr><td>Employer</td><td class="num">@Fmt.Money(data.SoFar.Employer)</td><td class="num">@Fmt.Rate(data.SoFar.EmployerRate)</td><td class="num">@Fmt.Money(data.FullYear.Employer)</td><td class="num">@Fmt.Rate(data.FullYear.EmployerRate)</td></tr>
+                    <tr><td>Total</td><td class="num">@Fmt.Money(data.SoFar.Total)</td><td class="num">@Fmt.Rate(data.SoFar.TotalRate)</td><td class="num">@Fmt.Money(data.FullYear.Total)</td><td class="num">@Fmt.Rate(data.FullYear.TotalRate)</td></tr>
+                </table>
+            </div>
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr><th>Account type</th><th class="num">You</th><th class="num">Employer</th><th class="num">Full year</th></tr>
+                    @foreach (var kind in data.Kinds)
+                    {
+                        <tr><td>@Labels.Kind(kind.Kind)</td><td class="num">@Fmt.Money(kind.You)</td><td class="num">@Fmt.Money(kind.Employer)</td><td class="num">@Fmt.Money(kind.FullYear)</td></tr>
+                    }
+                </table>
+            </div>
+        </details>
+    </section>
+
+    <section class="pf-card">
+        <details>
+            <summary><b>Entries</b></summary>
+            <div class="pf-row wrap">
+                <span></span>
+                <button type="button" @onclick="() => StartAsync(null)">Add contribution</button>
+            </div>
+            @if (_edit is { Id: null })
+            {
+                @Editor()
+            }
+            <div class="table-wrap scroll-y">
+                <table class="pf-table">
+                    <tr><th>Date</th><th class="num">Account</th><th class="num">By</th><th class="num">Amount</th><th></th></tr>
+                    @foreach (var entry in data.Entries)
+                    {
+                        <tr @key="entry.Id">
+                            <td>@Fmt.FullDate(entry.Date)</td>
+                            <td class="num">@entry.AccountName</td>
+                            <td class="num">@Labels.Contributor(entry.Contributor)</td>
+                            <td class="num">@Fmt.Money(entry.Amount)</td>
+                            <td class="num">
+                                <button type="button" class="small-button" @onclick="() => StartAsync(entry)">Edit</button>
+                                <button type="button" class="small-button" @onclick="() => DeleteAsync(entry)">Delete</button>
+                            </td>
+                        </tr>
+                        @if (_edit?.Id == entry.Id)
+                        {
+                            <tr><td colspan="5">@Editor()</td></tr>
+                        }
+                    }
+                </table>
+            </div>
+        </details>
+    </section>
+
+    <div class="small muted footnote">HYSA @Fmt.Money(data.HysaBalance) · @Fmt.Delta(data.HysaAdded) added in @data.Year</div>
+</Loader>
+
+@code {
+    private sealed class Draft
+    {
+        public int? Id { get; init; }
+        public DateOnly Date { get; set; }
+        public int AccountId { get; set; }
+        public ContributionContributorType Contributor { get; set; }
+        public string Amount { get; set; } = string.Empty;
+    }
+
+    private Loader<ContributionsYear> _loader = default!;
+    private IReadOnlyList<AccountResponse> _accounts = [];
+    private Draft? _edit;
+    private bool _saving;
+
+    [Parameter]
+    public int? Year { get; set; }
+
+    [Parameter]
+    public EventCallback<ContributionsYear> Loaded { get; set; }
+
+    private async Task<ContributionsYear> Load()
+    {
+        var data = await Insights.GetAsync<ContributionsYear>("api/savings/contributions" + (Year is { } year ? $"?year={year}" : string.Empty));
+        await Loaded.InvokeAsync(data);
+        return data;
+    }
+
+    private static RenderFragment Tile(string label, string value, string sub) => __builder =>
+    {
+        <div>
+            <div class="label">@label</div>
+            <div class="big">@value</div>
+            <div class="small muted">@sub</div>
+        </div>
+    };
+
+    private static IReadOnlyList<ChartLine> PaceLines(ContributionsYear data)
+    {
+        var lines = new List<ChartLine>();
+        if (data.Pace.Any(p => p.LastYear is not null))
+            lines.Add(new ChartLine((data.Year - 1).ToString(), "var(--muted)", [.. data.Pace.Select(p => p.LastYear)]));
+        lines.Add(new ChartLine(data.Year.ToString(), "var(--you)", [.. data.Pace.Select(p => p.ThisYear)]));
+        if (data.InProgress)
+            lines.Add(new ChartLine("Projected", "var(--warn)", [.. data.Pace.Select(p => p.Projected)], Dashed: true));
+
+        return lines;
+    }
+
+    private static IReadOnlyList<ChartKey> KindKeys(ContributionsYear data)
+        => [.. data.Months[0].Kinds.Select(k => new ChartKey(Labels.Kind(k.Kind), Labels.KindColor(k.Kind)))];
+
+    private static IReadOnlyList<ChartColumn> MonthColumns(ContributionsYear data)
+        => [.. data.Months.Select(m =>
+        {
+            var month = new DateOnly(data.Year, m.Month, 1);
+            return new ChartColumn(Fmt.MonthName(month), Fmt.Month(month), [.. m.Kinds.Select(k => k.Amount)]);
+        })];
+
+    private async Task StartAsync(ContributionEntry? entry)
+    {
+        try
+        {
+            if (_accounts.Count == 0)
+                _accounts = await AccountsApi.GetAllAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t load accounts.");
+            return;
+        }
+
+        if (_accounts.Count == 0)
+            return;
+
+        // Start on the account of the latest entry rather than the first account in the list.
+        var recent = _loader.Data?.Entries.FirstOrDefault()?.AccountId;
+
+        _edit = entry is null
+            ? new Draft { Date = DateOnly.FromDateTime(DateTime.Today), AccountId = recent ?? _accounts[0].Id }
+            : new Draft { Id = entry.Id, Date = entry.Date, AccountId = entry.AccountId, Contributor = entry.Contributor, Amount = Fmt.Number(entry.Amount) };
+    }
+
+    private RenderFragment Editor() => __builder =>
+    {
+        <div class="editor">
+            <label class="field"><span class="label">Date</span><input type="date" @bind="_edit!.Date" /></label>
+            <label class="field"><span class="label">Account</span>
+                <select @bind="_edit.AccountId">
+                    @foreach (var account in _accounts)
+                    {
+                        <option value="@account.Id">@account.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field"><span class="label">By</span>
+                <select @bind="_edit.Contributor">
+                    @foreach (var contributor in Enum.GetValues<ContributionContributorType>())
+                    {
+                        <option value="@contributor">@Labels.Contributor(contributor)</option>
+                    }
+                </select>
+            </label>
+            <label class="field"><span class="label">Amount</span><input inputmode="decimal" @bind="_edit.Amount" @bind:event="oninput" /></label>
+            <div class="pf-row">
+                <button type="button" @onclick="() => _edit = null">Cancel</button>
+                <button type="button" class="primary" @onclick="SaveAsync" disabled="@(_saving || !Fmt.TryReadAmount(_edit.Amount, out var amount) || amount == 0)">Save</button>
+            </div>
+        </div>
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_edit is null || !Fmt.TryReadAmount(_edit.Amount, out var amount))
+            return;
+
+        _saving = true;
+        try
+        {
+            var result = _edit.Id is { } id
+                ? await Contributions.UpdateAsync(id, _edit.Date, amount, _edit.Contributor, _edit.AccountId)
+                : await Contributions.CreateAsync(_edit.Date, amount, _edit.Contributor, _edit.AccountId);
+
+            if (!result.IsSuccess)
+            {
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+                return;
+            }
+
+            _edit = null;
+            await _loader.ReloadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t save.");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(ContributionEntry entry)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {Fmt.Money(entry.Amount)} to {entry.AccountName} on {Fmt.FullDate(entry.Date)}?"))
+            return;
+
+        try
+        {
+            var result = await Contributions.DeleteAsync(entry.Id);
+            if (!result.IsSuccess)
+                Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+
+            await _loader.ReloadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t delete.");
+        }
+    }
+}

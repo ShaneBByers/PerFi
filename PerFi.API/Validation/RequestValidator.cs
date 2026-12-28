@@ -15,6 +15,16 @@ public static class RequestValidator
         return errors;
     }
 
+    public static IReadOnlyDictionary<string, string[]> ValidateYear(int? year)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (year is < 1900 or > 2200)
+            errors[nameof(year)] = ["Year must be between 1900 and 2200."];
+
+        return errors;
+    }
+
     public static IReadOnlyDictionary<string, string[]> ValidateDraftSource(string? source, out DraftSource draftSource)
     {
         var errors = new Dictionary<string, string[]>();

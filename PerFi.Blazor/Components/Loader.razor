@@ -35,6 +35,8 @@ else
     private int _version;
     private bool _failed;
 
+    public T? Data => _data;
+
     protected override async Task OnParametersSetAsync()
     {
         if (Key != _loadedKey)
