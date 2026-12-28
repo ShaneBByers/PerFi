@@ -1,3 +1,4 @@
+using PerFi.Application.Services.Insights;
 using PerFi.Domain.Entities;
 using PerFi.Domain.Entities.Projections;
 
@@ -201,11 +202,7 @@ internal static class NetWorthProjectionCalculator
 
         if (futureCheckpoints.Count > 0)
         {
-            var payCycleType = userConfiguration.PayCycleType;
-            var referenceDate = userConfiguration.ReferencePayDate;
-            var annualPayCycles = PayDateSequenceGenerator.AnnualPayCycleCount(payCycleType);
-
-            var payDates = PayDateSequenceGenerator.GeneratePayDates(payCycleType, referenceDate, today.AddDays(1), checkpoints[^1]);
+            var payDates = PaySchedule.PayDates(userConfiguration, today.AddDays(1), checkpoints[^1]);
             var payDateSet = payDates.ToHashSet();
             var checkpointSet = futureCheckpoints.ToHashSet();
 
@@ -233,8 +230,7 @@ internal static class NetWorthProjectionCalculator
                         eventDate,
                         plansByAccountAndType,
                         userConfiguration,
-                        salaryProgressions,
-                        annualPayCycles);
+                        salaryProgressions);
 
                     currentBalance += contribution;
                     contributedSinceLastCheckpoint += contribution;
@@ -259,33 +255,17 @@ internal static class NetWorthProjectionCalculator
         DateOnly payDate,
         PlansByAccountAndType plansByAccountAndType,
         UserConfiguration userConfiguration,
-        IReadOnlyList<SalaryProgression> salaryProgressions,
-        int annualPayCycles)
+        IReadOnlyList<SalaryProgression> salaryProgressions)
     {
-        var annualSalary = SalaryLookup.GetSalaryAt(salaryProgressions, userConfiguration.ExpectedAnnualSalaryRaisePercentage, payDate);
-        var salaryPerPayCycle = annualSalary / annualPayCycles;
-        var isAnnualLumpDate = IsFirstPayDateOfYear(userConfiguration.PayCycleType, userConfiguration.ReferencePayDate, payDate);
-
         var total = 0m;
 
         foreach (var contributorType in Enum.GetValues<ContributionContributorType>())
         {
-            if (!plansByAccountAndType.TryGetValue((accountId, contributorType), out var rows))
-                continue;
-
-            var applicable = AccountContributionPlanLookup.FindApplicable(rows, payDate);
-            total += ContributionPlanCalculator.CalculateContribution(applicable, payDate, isAnnualLumpDate, salaryPerPayCycle, annualSalary);
+            if (plansByAccountAndType.TryGetValue((accountId, contributorType), out var rows))
+                total += PaySchedule.PlanAmount(rows, salaryProgressions, userConfiguration, payDate);
         }
 
         return total;
-    }
-
-    private static bool IsFirstPayDateOfYear(PayCycleType payCycleType, DateOnly referenceDate, DateOnly payDate)
-    {
-        var yearStart = new DateOnly(payDate.Year, 1, 1);
-        var datesThisYearSoFar = PayDateSequenceGenerator.GeneratePayDates(payCycleType, referenceDate, yearStart, payDate);
-
-        return datesThisYearSoFar.Count > 0 && datesThisYearSoFar.Min() == payDate;
     }
 
     private static ProjectionPeriod BuildPeriod(
@@ -434,10 +414,7 @@ internal static class NetWorthProjectionCalculator
         IReadOnlyList<SalaryProgression> salaryProgressions,
         PlansByAccountAndType plansByAccountAndType)
     {
-        var payCycleType = userConfiguration.PayCycleType;
-        var referenceDate = userConfiguration.ReferencePayDate;
-        var annualPayCycles = PayDateSequenceGenerator.AnnualPayCycleCount(payCycleType);
-        var payDates = PayDateSequenceGenerator.GeneratePayDates(payCycleType, referenceDate, periodStart, periodEnd);
+        var payDates = PaySchedule.PayDates(userConfiguration, periodStart, periodEnd);
 
         var balance = startingAmount;
         var currentDate = periodStart;
@@ -453,8 +430,7 @@ internal static class NetWorthProjectionCalculator
                 payDate,
                 plansByAccountAndType,
                 userConfiguration,
-                salaryProgressions,
-                annualPayCycles);
+                salaryProgressions);
 
             balance += contribution;
             contributed += contribution;
