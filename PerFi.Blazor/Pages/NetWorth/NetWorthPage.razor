@@ -1,0 +1,46 @@
+@page "/networth/{Tab?}"
+@attribute [Authorize]
+@inject ViewState View
+@implements IDisposable
+
+<PageTitle>Net Worth</PageTitle>
+
+<div class="pf-head">
+    <h1>Net Worth</h1>
+    @if (Current != "markets")
+    {
+        <RangeControl />
+    }
+</div>
+
+<Tabs Base="networth" Current="@Current"
+      Items="@([new("summary", "Summary"), new("investments", "Investments"), new("history", "History"), new("markets", "Markets", true)])" />
+
+@switch (Current)
+{
+    case "investments":
+        <InvestmentsView Range="@View.Range" />
+        break;
+    case "history":
+        <HistoryView Range="@View.Range" />
+        break;
+    case "markets":
+        <Card Title="Watchlist" Planned="true" />
+        break;
+    default:
+        <SummaryView Range="@View.Range" />
+        break;
+}
+
+@code {
+    [Parameter]
+    public string? Tab { get; set; }
+
+    private string Current => Tab is "investments" or "history" or "markets" ? Tab : "summary";
+
+    protected override void OnInitialized() => View.RangeChanged += Changed;
+
+    private void Changed() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => View.RangeChanged -= Changed;
+}

@@ -5,6 +5,16 @@ namespace PerFi.API.Validation;
 
 public static class RequestValidator
 {
+    public static IReadOnlyDictionary<string, string[]> ValidateRange(string? range, out EntryRange entryRange)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (!EntryRange.TryParse(range, out entryRange))
+            errors[nameof(range)] = ["Range must be 'ytd', 'all' or a number of entries above zero."];
+
+        return errors;
+    }
+
     public static IReadOnlyDictionary<string, string[]> ValidateDraftSource(string? source, out DraftSource draftSource)
     {
         var errors = new Dictionary<string, string[]>();

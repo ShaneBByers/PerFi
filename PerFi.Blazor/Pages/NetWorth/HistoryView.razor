@@ -1,0 +1,252 @@
+@using System.Globalization
+@inject InsightsApiClient Insights
+@inject ISnapshotsApiClient Snapshots
+@inject IToastService Toasts
+@inject ViewState View
+@inject IJSRuntime JS
+
+<Loader @ref="_loader" T="HistorySummary" Key="@Range" Load="Load" Context="data">
+    @if (data.Entries.Count == 0)
+    {
+        <Card Title="No entries">
+            <a href="update">Update</a>
+        </Card>
+    }
+    else
+    {
+        var shown = Shown(data);
+        <section class="pf-card">
+            <div class="pf-row wrap">
+                <h2>History</h2>
+                <span class="pf-row wrap">
+                    <Segmented Label="Cells" Options="@([("value", "Values"), ("change", "Change per entry")])" Value="@_cells" ValueChanged="value => _cells = value" />
+                    <span class="stepper">
+                        <button type="button" aria-label="Older entries" disabled="@((_page + 1) * PageSize >= data.Entries.Count)" @onclick="() => _page++">‹</button>
+                        <button type="button" aria-label="Newer entries" disabled="@(_page == 0)" @onclick="() => _page--">›</button>
+                    </span>
+                    @if (_editing)
+                    {
+                        <button type="button" @onclick="CancelEdit" disabled="@_saving">Cancel</button>
+                        <button type="button" class="primary" @onclick="() => SaveAsync(data)" disabled="@(_saving || HasUnreadable)">Save</button>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="() => _editing = true">Edit</button>
+                    }
+                </span>
+            </div>
+            <div class="table-wrap">
+                <table class="pf-table history">
+                    <tr>
+                        <th>Account</th>
+                        <th class="hide-narrow">Trend</th>
+                        <th class="num">@Labels.Range(Range, data.BaselineDate)</th>
+                        <th class="num">%</th>
+                        @foreach (var index in shown)
+                        {
+                            var entry = data.Entries[index];
+                            <th class="num" @key="entry.Id">
+                                @if (_editing)
+                                {
+                                    <input type="date" aria-label="Date of entry @Fmt.FullDate(entry.Date)"
+                                           value="@_dates.GetValueOrDefault(entry.Id, entry.Date).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                                           @onchange="args => SetDate(entry, args.Value?.ToString())" />
+                                    <button type="button" class="small-button" @onclick="() => DeleteAsync(entry)" disabled="@_saving">Delete</button>
+                                }
+                                else
+                                {
+                                    @Fmt.Date(entry.Date)
+                                    @if (entry.Date.Year != data.Entries[^1].Date.Year)
+                                    {
+                                        <div>@entry.Date.Year</div>
+                                    }
+                                }
+                            </th>
+                        }
+                    </tr>
+                    @foreach (var group in data.Groups)
+                    {
+                        var name = Labels.Group(group.Group!.Value);
+                        var open = !View.ClosedGroups.Contains(name);
+                        <tr class="group">
+                            <td><button type="button" class="expander" aria-expanded="@(open ? "true" : "false")" @onclick="() => ViewState.Toggle(View.ClosedGroups, name)">@(open ? "▾" : "▸") @name</button></td>
+                            @Cells(data, group, shown, editable: false)
+                        </tr>
+                        @if (open)
+                        {
+                            @foreach (var account in group.Accounts)
+                            {
+                                <tr @key="account.AccountId">
+                                    <td>@account.Name @if (_editing && group.Group == AccountGroup.Debt) { <span class="small muted">owed</span> }</td>
+                                    @Cells(data, account, shown, editable: _editing, debt: group.Group == AccountGroup.Debt)
+                                </tr>
+                            }
+                        }
+                    }
+                    <tr class="group">
+                        <td>Net worth</td>
+                        @Cells(data, data.NetWorth, shown, editable: false)
+                    </tr>
+                </table>
+            </div>
+        </section>
+    }
+</Loader>
+
+@code {
+    private const int PageSize = 13;
+
+    private Loader<HistorySummary> _loader = default!;
+    private string _cells = "value";
+    private int _page;
+    private bool _editing;
+    private bool _saving;
+
+    // Edits are kept by entry and account, so they survive paging.
+    private readonly Dictionary<(int EntryId, int AccountId), (string Text, bool Debt)> _edits = [];
+    private readonly Dictionary<int, DateOnly> _dates = [];
+
+    [Parameter, EditorRequired]
+    public string Range { get; set; } = string.Empty;
+
+    private bool HasUnreadable => _edits.Values.Any(edit => !Fmt.TryReadAmount(edit.Text, out _));
+
+    private Task<HistorySummary> Load() => Insights.GetAsync<HistorySummary>($"api/networth/history?range={Range}");
+
+    private IReadOnlyList<int> Shown(HistorySummary data)
+    {
+        var newest = data.Entries.Count - 1 - _page * PageSize;
+        return [.. Enumerable.Range(0, PageSize).Select(i => newest - i).Where(i => i >= 0)];
+    }
+
+    private RenderFragment Cells(HistorySummary data, HistoryRow row, IReadOnlyList<int> shown, bool editable, bool debt = false) => __builder =>
+    {
+        <td class="hide-narrow"><Sparkline Values="@([.. row.Values.Skip(data.TrendStart)])" /></td>
+        <td class="num @Fmt.Tone(row.Change)">@Fmt.Delta(row.Change)</td>
+        <td class="num @Fmt.Tone(row.Change)">@Fmt.Percent(row.Percent)</td>
+        @foreach (var index in shown)
+        {
+            var entry = data.Entries[index];
+            if (editable)
+            {
+                var accountId = row.AccountId!.Value;
+                var key = (entry.Id, accountId);
+                var text = _edits.TryGetValue(key, out var edit) ? edit.Text
+                    : row.Recorded[index] ? Fmt.Number(debt ? -row.Values[index] : row.Values[index])
+                    : string.Empty;
+
+                <td class="num">
+                    <input inputmode="decimal" aria-label="@row.Name on @Fmt.FullDate(entry.Date)" value="@text"
+                           placeholder="@(row.Recorded[index] ? null : Fmt.Number(debt ? -row.Values[index] : row.Values[index]))"
+                           @oninput="args => SetCell(key, args.Value?.ToString(), debt)" />
+                </td>
+            }
+            else if (_cells == "change")
+            {
+                <td class="num @Fmt.Tone(row.Changes[index])" title="@Fmt.Money(row.Values[index])">@Fmt.Delta(row.Changes[index])</td>
+            }
+            else
+            {
+                <td class="num @(row.Recorded[index] ? null : "muted")" title="@Fmt.Delta(row.Changes[index])">@Fmt.Money(row.Values[index])</td>
+            }
+        }
+    };
+
+    private void SetCell((int, int) key, string? text, bool debt)
+    {
+        // An emptied box means "leave it as it was".
+        if (string.IsNullOrWhiteSpace(text))
+            _edits.Remove(key);
+        else
+            _edits[key] = (text, debt);
+    }
+
+    private void SetDate(HistoryEntry entry, string? text)
+    {
+        if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) || date == entry.Date)
+            _dates.Remove(entry.Id);
+        else
+            _dates[entry.Id] = date;
+    }
+
+    private void CancelEdit()
+    {
+        _editing = false;
+        _edits.Clear();
+        _dates.Clear();
+    }
+
+    private async Task SaveAsync(HistorySummary data)
+    {
+        var accounts = data.Groups.SelectMany(g => g.Accounts).ToDictionary(a => a.AccountId!.Value);
+        var cells = _edits.ToDictionary(
+            item => item.Key,
+            item => Fmt.TryReadAmount(item.Value.Text, out var number) ? (item.Value.Debt ? -number : number) : 0);
+
+        _saving = true;
+        try
+        {
+            // Each changed entry is replaced with what it recorded plus the edits. The bulk cell endpoint
+            // is not used: it fails on SQL Server because it opens its own transaction.
+            foreach (var entryId in cells.Keys.Select(key => key.EntryId).Concat(_dates.Keys).Distinct().ToList())
+            {
+                var index = data.Entries.Select(e => e.Id).ToList().IndexOf(entryId);
+                var balances = accounts.Where(a => a.Value.Recorded[index]).ToDictionary(a => a.Key, a => a.Value.Values[index]);
+                foreach (var cell in cells.Where(c => c.Key.EntryId == entryId))
+                    balances[cell.Key.AccountId] = cell.Value;
+
+                var date = _dates.GetValueOrDefault(entryId, data.Entries[index].Date);
+                if (!await ApplyAsync(Snapshots.UpdateAsync(entryId, date, balances)))
+                    return;
+            }
+
+            Toasts.ShowSuccess("Saved");
+            CancelEdit();
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t save.");
+        }
+        finally
+        {
+            _saving = false;
+            await _loader.ReloadAsync();
+        }
+    }
+
+    private async Task<bool> ApplyAsync(Task<ApiResult> request)
+    {
+        var result = await request;
+        if (!result.IsSuccess)
+            Toasts.ShowFailure(result.ErrorMessage, result.ValidationErrors);
+
+        return result.IsSuccess;
+    }
+
+    private async Task DeleteAsync(HistoryEntry entry)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete the entry for {Fmt.FullDate(entry.Date)}?"))
+            return;
+
+        _saving = true;
+        try
+        {
+            if (await ApplyAsync(Snapshots.DeleteAsync(entry.Id)))
+            {
+                foreach (var key in _edits.Keys.Where(k => k.EntryId == entry.Id).ToList())
+                    _edits.Remove(key);
+                _dates.Remove(entry.Id);
+                _page = 0;
+                await _loader.ReloadAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            Toasts.ShowError("Couldn’t delete.");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

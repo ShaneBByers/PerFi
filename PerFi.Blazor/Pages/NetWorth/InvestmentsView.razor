@@ -1,0 +1,102 @@
+@inject InsightsApiClient Insights
+
+<Loader T="InvestmentsSummary" Key="@Range" Load="Load" Context="data">
+    @if (data.LatestDate is null)
+    {
+        <Card Title="No entries">
+            <a href="update">Update</a>
+        </Card>
+    }
+    else
+    {
+        var total = data.Total;
+        <section class="pf-card">
+            <div class="stats">
+                <Stat Label="Invested" Value="@Fmt.Money(data.Invested)" Sub="@Labels.Range(Range, data.BaselineDate)" />
+                <Stat Label="You" Value="@Fmt.Delta(total.You)" />
+                <Stat Label="Employer" Value="@Fmt.Delta(total.Employer)" />
+                @if (total.Other != 0)
+                {
+                    <Stat Label="Other" Value="@Fmt.Delta(total.Other)" />
+                }
+                <Stat Label="Market" Value="@Fmt.Delta(total.Market)" Tone="@Fmt.Tone(total.Market)" />
+                @if (total.NewAccounts != 0)
+                {
+                    <Stat Label="New accounts" Value="@Fmt.Delta(total.NewAccounts)" />
+                }
+                <Stat Label="Change" Value="@Fmt.Delta(total.Net)" Tone="@Fmt.Tone(total.Net)" />
+            </div>
+        </section>
+
+        <Card Title="You · Employer · Market">
+            <BarChart Label="Contributions and market change per entry" TotalName="Change" Series="Parts(data)" Columns="Columns(data)" />
+        </Card>
+
+        <Card Title="By account type">
+            <div class="table-wrap">
+                <table class="pf-table">
+                    <tr>
+                        <th></th>
+                        <th class="num">Balance</th>
+                        <th class="num">You</th>
+                        <th class="num">Employer</th>
+                        <th class="num">Market</th>
+                        <th class="num">Change</th>
+                    </tr>
+                    @foreach (var row in data.Kinds)
+                    {
+                        <tr>
+                            <td>
+                                @Labels.Kind(row.Kind)
+                                <div class="small muted">@string.Join(" · ", row.Accounts.Select(a => $"{a.Name} {Fmt.Short(a.Balance)}"))</div>
+                            </td>
+                            <td class="num">@Fmt.Money(row.Balance)</td>
+                            <td class="num">@Fmt.Delta(row.Change.You)</td>
+                            <td class="num">@Fmt.Delta(row.Change.Employer)</td>
+                            <td class="num @Fmt.Tone(row.Change.Market)">@Fmt.Delta(row.Change.Market)</td>
+                            <td class="num @Fmt.Tone(row.Change.Net)">@Fmt.Delta(row.Change.Net)</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </Card>
+
+        <Card Title="Markets" Link="networth/markets" Planned="true" />
+    }
+</Loader>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Range { get; set; } = string.Empty;
+
+    private Task<InvestmentsSummary> Load() => Insights.GetAsync<InvestmentsSummary>($"api/networth/investments?range={Range}");
+
+    // Other and new-account parts appear only when some step has them.
+    private static IReadOnlyList<(string Name, string Color, Func<ChangeBreakdown, decimal> Value)> Selected(InvestmentsSummary data)
+    {
+        var parts = new List<(string, string, Func<ChangeBreakdown, decimal>)>
+        {
+            ("You", "var(--you)", c => c.You),
+            ("Employer", "var(--employer)", c => c.Employer),
+            ("Market", "var(--market)", c => c.Market)
+        };
+
+        if (data.Steps.Any(s => s.Change.Other != 0))
+            parts.Add(("Other", "var(--other)", c => c.Other));
+        if (data.Steps.Any(s => s.Change.NewAccounts != 0))
+            parts.Add(("New accounts", "var(--investing)", c => c.NewAccounts));
+
+        return parts;
+    }
+
+    private static IReadOnlyList<ChartKey> Parts(InvestmentsSummary data) => [.. Selected(data).Select(p => new ChartKey(p.Name, p.Color))];
+
+    private static IReadOnlyList<ChartColumn> Columns(InvestmentsSummary data)
+    {
+        var parts = Selected(data);
+        return [.. data.Steps.Select(step => new ChartColumn(
+            data.Steps.Count > 27 ? Fmt.Month(step.Date) : Fmt.Date(step.Date),
+            Fmt.FullDate(step.Date),
+            [.. parts.Select(p => p.Value(step.Change))]))];
+    }
+}

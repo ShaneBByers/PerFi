@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INetWorthProjectionService, NetWorthProjectionService>();
         services.AddScoped<FinanceDataLoader>();
         services.AddScoped<IUpdateFormService, UpdateFormService>();
+        services.AddScoped<INetWorthService, NetWorthService>();
 
         return services;
     }

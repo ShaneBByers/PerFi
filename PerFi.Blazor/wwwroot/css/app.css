@@ -189,15 +189,16 @@ code {
 .app-shell { min-height: 100vh; background: var(--bg); }
 
 .pf-top a, .pf-tabs a, .pf-page a { text-decoration: none; }
-:where(.pf-page) :where(a) { color: var(--accent); }
+:where(.pf-page) a { color: var(--accent); }
 :where(.pf-page) h1 { font-size: 1.6rem; margin: 0; }
 :where(.pf-page) h2 { font-size: 1rem; margin: 0; }
 :where(.pf-page) h3 { font-size: .9rem; margin: .75rem 0 0; color: var(--muted); }
-:where(.pf-page) :where(button, .button, select, input) { font: inherit; min-height: 44px; }
-:where(.pf-page) :where(button, .button) { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 10px; padding: 0 .9rem; cursor: pointer; font-weight: 600; }
+/* Element specificity, so these beat Bootstrap's reset but not its classes. */
+:where(.pf-page) button, :where(.pf-page) select, :where(.pf-page) input { font: inherit; min-height: 44px; }
+:where(.pf-page) button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 10px; padding: 0 .9rem; cursor: pointer; font-weight: 600; }
 .pf-page .button, .pf-page button.primary { background: #177ea0; border-color: #177ea0; color: var(--text); }
 :where(.pf-page) button:disabled { opacity: .5; cursor: default; }
-:where(.pf-page) :where(input, select) { background: #0a111e; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 0 .7rem; min-width: 0; }
+:where(.pf-page) select, :where(.pf-page) input { background: #0a111e; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 0 .7rem; min-width: 0; }
 :where(.pf-page) input[type=checkbox] { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); flex: none; }
 .pf-page .btn-close { min-height: 0; border: 0; }
 

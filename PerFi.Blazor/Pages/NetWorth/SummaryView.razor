@@ -1,0 +1,122 @@
+@inject InsightsApiClient Insights
+@inject ViewState View
+
+<Loader T="NetWorthSummary" Key="@Range" Load="Load" Context="data">
+    @if (data.LatestDate is null)
+    {
+        <Card Title="No entries">
+            <a href="update">Update</a>
+        </Card>
+    }
+    else
+    {
+        <section class="pf-card">
+            <div class="pf-row wrap">
+                <div>
+                    <div class="big">@Fmt.Money(data.NetWorth)</div>
+                    <div class="@Fmt.Tone(data.Change.Net)">@Fmt.Delta(data.Change.Net) <span class="muted small">@Labels.Range(Range, data.BaselineDate)</span></div>
+                </div>
+                <Segmented Label="Chart layout" Options="@([("combined", "Combined"), ("separate", "Separate")])"
+                           Value="@(View.SeparateCharts ? "separate" : "combined")" ValueChanged="SetLayout" />
+            </div>
+        </section>
+
+        if (View.SeparateCharts)
+        {
+            <div class="grid3">
+                @foreach (var group in data.Groups.Where(g => g.Group != AccountGroup.Hysa))
+                {
+                    <Card Title="@Labels.Group(group.Group)" @key="group.Group">
+                        <div class="mid">@Fmt.Money(group.Now)</div>
+                        <div class="small @Fmt.Tone(group.Now - group.Then)">@Fmt.Delta(group.Now - group.Then) <span class="muted">@Fmt.Percent(group.Percent)</span></div>
+                        <LineChart Label="@($"{Labels.Group(group.Group)} over time")" Color="@Labels.GroupColor(group.Group)"
+                                   Columns="Columns(data, group.Values)" />
+                        <details>
+                            <summary class="small muted">Accounts</summary>
+                            @AccountLines(group)
+                        </details>
+                    </Card>
+                }
+            </div>
+            @foreach (var group in data.Groups.Where(g => g.Group == AccountGroup.Hysa))
+            {
+                <section class="pf-card quiet">
+                    <details>
+                        <summary>HYSA @Fmt.Money(group.Now) <span class="@Fmt.Tone(group.Now - group.Then)">@Fmt.Delta(group.Now - group.Then)</span></summary>
+                        @AccountLines(group)
+                    </details>
+                </section>
+            }
+        }
+        else
+        {
+            var visible = data.Groups.Where(g => !View.HiddenSeries.Contains(Labels.Group(g.Group))).ToList();
+            <section class="pf-card">
+                <div class="chips">
+                    @foreach (var group in data.Groups)
+                    {
+                        var name = Labels.Group(group.Group);
+                        var off = View.HiddenSeries.Contains(name);
+                        <button type="button" class="@(off ? "off" : null)" aria-pressed="@(off ? "false" : "true")" @onclick="() => ViewState.Toggle(View.HiddenSeries, name)">
+                            <span class="dot" style="background:@Labels.GroupColor(group.Group)"></span>@name
+                        </button>
+                    }
+                </div>
+                @if (visible.Count == 0)
+                {
+                    <div class="pf-empty">—</div>
+                }
+                else
+                {
+                    <AreaChart Label="Net worth over time" TotalName="@(visible.Count == data.Groups.Count ? "Net worth" : "Shown total")"
+                               Series="@([.. visible.Select(g => new ChartKey(Labels.Group(g.Group), Labels.GroupColor(g.Group)))])"
+                               Columns="Columns(data, visible)" />
+                }
+            </section>
+        }
+
+        <div class="grid2">
+            <Card Title="Change">
+                <BreakdownLines Change="data.Change" />
+                <Line Label="Total" Value="@Fmt.Delta(data.Change.Net)" Tone="@Fmt.Tone(data.Change.Net)" />
+            </Card>
+            <Card Title="Milestones" Link="progress/milestones">
+                @if (data.Milestones.Count == 0)
+                {
+                    <div class="muted">—</div>
+                }
+                @foreach (var milestone in data.Milestones)
+                {
+                    <Line Label="@Fmt.Money(milestone.Level)" Value="@((milestone.IsEstimate ? "~" : "") + Fmt.Month(milestone.Date))" Tone="@(milestone.IsEstimate ? "warn" : "muted")" />
+                }
+            </Card>
+        </div>
+    }
+</Loader>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Range { get; set; } = string.Empty;
+
+    private Task<NetWorthSummary> Load() => Insights.GetAsync<NetWorthSummary>($"api/networth/summary?range={Range}");
+
+    private void SetLayout(string layout) => View.SeparateCharts = layout == "separate";
+
+    private static IReadOnlyList<ChartColumn> Columns(NetWorthSummary data, IReadOnlyList<decimal> values)
+        => [.. data.Dates.Select((date, i) => new ChartColumn(XLabel(data, date), Fmt.FullDate(date), [values[i]]))];
+
+    private static IReadOnlyList<ChartColumn> Columns(NetWorthSummary data, IReadOnlyList<GroupSeries> groups)
+        => [.. data.Dates.Select((date, i) => new ChartColumn(XLabel(data, date), Fmt.FullDate(date), [.. groups.Select(g => g.Values[i])]))];
+
+    private static string XLabel(NetWorthSummary data, DateOnly date) => data.Dates.Count > 27 ? Fmt.Month(date) : Fmt.Date(date);
+
+    private static RenderFragment AccountLines(GroupSeries group) => __builder =>
+    {
+        foreach (var account in group.Accounts)
+        {
+            <Line Label="@account.Name">
+                @Fmt.Money(account.Balance) <span class="small @Fmt.Tone(account.Change)">@Fmt.Delta(account.Change)</span>
+            </Line>
+        }
+    };
+}

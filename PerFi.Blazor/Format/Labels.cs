@@ -42,6 +42,13 @@ public static class Labels
         _ => "var(--other)"
     };
 
+    public static string Range(string range, DateOnly? baseline) => range switch
+    {
+        "ytd" => "YTD",
+        "all" => "All time",
+        _ => baseline is { } date ? $"Since {Fmt.Date(date)}" : string.Empty
+    };
+
     public static string Contributor(ContributionContributorType contributor)
         => contributor == ContributionContributorType.Self ? "You" : contributor.ToString();
 }

@@ -1,0 +1,18 @@
+@page "/snapshots/{*Rest}"
+@inject NavigationManager Navigation
+
+@* Addresses from the previous layout. *@
+
+@code {
+    [Parameter]
+    public string? Rest { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var target = Rest?.StartsWith("milestones", StringComparison.OrdinalIgnoreCase) == true ? "progress/milestones"
+            : Rest?.StartsWith("trends", StringComparison.OrdinalIgnoreCase) == true ? "networth/summary"
+            : "networth/history";
+
+        Navigation.NavigateTo(target, replace: true);
+    }
+}

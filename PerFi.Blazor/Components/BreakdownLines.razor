@@ -1,0 +1,36 @@
+@* The parts of a net worth change. Optional parts show only when they are not zero. *@
+<Line Label="You" Value="@Fmt.Delta(Change.You)" Tone="@Fmt.Tone(Change.You)" Dot="var(--you)" />
+<Line Label="Employer" Value="@Fmt.Delta(Change.Employer)" Tone="@Fmt.Tone(Change.Employer)" Dot="var(--employer)" />
+@if (Change.Other != 0)
+{
+    <Line Label="Other contributions" Value="@Fmt.Delta(Change.Other)" Tone="@Fmt.Tone(Change.Other)" Dot="var(--other)" />
+}
+<Line Label="Market" Value="@Fmt.Delta(Change.Market)" Tone="@Fmt.Tone(Change.Market)" Dot="var(--market)" />
+@if (Change.NewAccounts != 0)
+{
+    <Line Label="New accounts" Value="@Fmt.Delta(Change.NewAccounts)" Tone="@Fmt.Tone(Change.NewAccounts)" Dot="var(--investing)" />
+}
+@if (Grouped)
+{
+    var rest = Change.Cash + Change.Debt + Change.Property;
+    <Line Label="Cash, debt, property" Value="@Fmt.Delta(rest)" Tone="@Fmt.Tone(rest)" Dot="var(--muted)" />
+}
+else
+{
+    <Line Label="Debt" Value="@Fmt.Delta(Change.Debt)" Tone="@Fmt.Tone(Change.Debt)" Dot="var(--debt)" />
+    <Line Label="Property" Value="@Fmt.Delta(Change.Property)" Tone="@Fmt.Tone(Change.Property)" Dot="var(--property)" />
+    <Line Label="Cash" Value="@Fmt.Delta(Change.Cash)" Tone="@Fmt.Tone(Change.Cash)" Dot="var(--cash)" />
+}
+@if (Change.OtherAccounts != 0)
+{
+    <Line Label="Other accounts" Value="@Fmt.Delta(Change.OtherAccounts)" Tone="@Fmt.Tone(Change.OtherAccounts)" Dot="var(--other)" />
+}
+<Line Label="HYSA" Value="@Fmt.Delta(Change.Hysa)" Tone="@Fmt.Tone(Change.Hysa)" Dot="var(--savings)" />
+
+@code {
+    [Parameter, EditorRequired]
+    public ChangeBreakdown Change { get; set; } = default!;
+
+    [Parameter]
+    public bool Grouped { get; set; }
+}
