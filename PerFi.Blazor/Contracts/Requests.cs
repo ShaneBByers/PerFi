@@ -20,8 +20,6 @@ public sealed record ReorderAccountsRequest(IReadOnlyList<int> OrderedAccountIds
 
 public sealed record CreateFinanceSnapshotRequest(DateOnly SnapshotDate, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap);
 public sealed record UpdateFinanceSnapshotRequest(DateOnly SnapshotDate, IReadOnlyDictionary<int, decimal> AccountIdToBalanceMap);
-public sealed record BulkUpdateFinanceSnapshotCellsRequest(IReadOnlyList<SnapshotCellUpdateRequest> Updates);
-public sealed record SnapshotCellUpdateRequest(int SnapshotId, int AccountId, decimal Balance);
 
 public sealed record CreateContributionRequest(DateOnly Date, decimal Amount, ContributionContributorType Contributor, int AccountId);
 public sealed record UpdateContributionRequest(DateOnly Date, decimal Amount, ContributionContributorType Contributor, int AccountId);

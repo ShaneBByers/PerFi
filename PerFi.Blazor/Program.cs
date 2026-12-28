@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using ApexCharts;
 using PerFi.Blazor.Auth;
 using PerFi.Blazor.Configuration;
 using PerFi.Blazor;
@@ -17,9 +16,7 @@ builder.Services.AddOptions<ApiOptions>()
 var apiBaseUrl = ResolveApiBaseUrl(builder.Configuration[$"{ApiOptions.SectionName}:BaseUrl"], builder.HostEnvironment);
 
 builder.Services.AddAuthorizationCore();
-builder.Services.AddApexCharts();
 builder.Services.AddScoped<IToastService, ToastService>();
-builder.Services.AddScoped<IDateRangeService, DateRangeService>();
 builder.Services.AddScoped<ViewState>();
 builder.Services.AddScoped<PerFiAuthenticationStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<PerFiAuthenticationStateProvider>());
@@ -105,12 +102,6 @@ builder.Services.AddHttpClient<ITransactionCategoriesApiClient, TransactionCateg
 	.AddHttpMessageHandler<AuthMessageHandler>();
 
 builder.Services.AddHttpClient<ITransactionsApiClient, TransactionsApiClient>(client =>
-{
-	client.BaseAddress = new Uri(apiBaseUrl);
-}).AddHttpMessageHandler<CookieRequestHandler>()
-	.AddHttpMessageHandler<AuthMessageHandler>();
-
-builder.Services.AddHttpClient<INetWorthProjectionApiClient, NetWorthProjectionApiClient>(client =>
 {
 	client.BaseAddress = new Uri(apiBaseUrl);
 }).AddHttpMessageHandler<CookieRequestHandler>()
