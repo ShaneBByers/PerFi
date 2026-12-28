@@ -14,7 +14,7 @@
             <div class="stats" style="flex:1">
                 <Stat Label="Last update" Value="@(data.Update.LastEntry is { } last ? Fmt.Date(last) : Fmt.None)" />
                 <Stat Label="Due" Value="@(data.Update.Due is { } due ? Fmt.Date(due) : Fmt.None)" Tone="warn" />
-                <Stat Label="Contributions" Value="@Fmt.Money(data.Update.ToCopy)" Sub="to copy" />
+                <Stat Label="Contributions" Value="@Fmt.Money(data.Update.LastEntry is null ? (decimal?)null : data.Update.ToCopy)" Sub="to copy" />
             </div>
             <a class="pf-update" href="update">Update</a>
         </div>
@@ -38,10 +38,17 @@
         </Card>
 
         <Card Title="@($"Invested · {data.Invested.Year}")" Link="savings">
-            <div class="big">@Fmt.Money(data.Invested.SoFar)</div>
-            <div class="muted">@Fmt.Money(data.Invested.FullYear) full year</div>
-            <Line Label="Yours" Value="@($"{Fmt.Rate(data.Invested.YourRate)} of gross")" />
-            <Line Label="With employer" Value="@($"{Fmt.Rate(data.Invested.TotalRate)} of gross")" />
+            @if (data.Invested.SoFar == 0 && data.Invested.FullYear == 0)
+            {
+                <div class="pf-empty">—</div>
+            }
+            else
+            {
+                <div class="big">@Fmt.Money(data.Invested.SoFar)</div>
+                <div class="muted">@Fmt.Money(data.Invested.FullYear) full year</div>
+                <Line Label="Yours" Value="@($"{Fmt.Rate(data.Invested.YourRate)} of gross")" />
+                <Line Label="With employer" Value="@($"{Fmt.Rate(data.Invested.TotalRate)} of gross")" />
+            }
         </Card>
 
         <Card Title="@(data.Spending.Month is { } month ? $"Spending · {Fmt.MonthName(month)}" : "Spending")" Link="spending">

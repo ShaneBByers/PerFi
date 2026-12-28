@@ -1,5 +1,6 @@
 using PerFi.API.Requests;
 using PerFi.API.Validation;
+using PerFi.Domain.Entities.Insights;
 using Xunit;
 
 namespace PerFi.Tests.API.Unit;
@@ -172,5 +173,72 @@ public class RequestValidatorTests
         var errors = RequestValidator.ValidateBulkUpdateFinanceSnapshotCellsRequest([new SnapshotCellUpdateRequest(1, 1, 10m)]);
 
         Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("ytd", true)]
+    [InlineData("all", true)]
+    [InlineData("13", true)]
+    [InlineData("0", false)]
+    [InlineData("-1", false)]
+    [InlineData("month", false)]
+    public void ValidateRange_AcceptsYtdAllOrAnEntryCount(string? range, bool valid)
+    {
+        var errors = RequestValidator.ValidateRange(range, out _);
+
+        Assert.Equal(valid, errors.Count == 0);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(1900, true)]
+    [InlineData(2200, true)]
+    [InlineData(1899, false)]
+    [InlineData(2201, false)]
+    public void ValidateYear_LimitsTheYear(int? year, bool valid)
+    {
+        var errors = RequestValidator.ValidateYear(year);
+
+        Assert.Equal(valid, errors.Count == 0);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("2026-12", true)]
+    [InlineData("2026-13", false)]
+    [InlineData("12/2026", false)]
+    [InlineData("0001-01", false)]
+    public void ValidateMonth_RequiresYearAndMonth(string? month, bool valid)
+    {
+        var errors = RequestValidator.ValidateMonth(month, out _);
+
+        Assert.Equal(valid, errors.Count == 0);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("networth", true)]
+    [InlineData("0", false)]
+    [InlineData("99", false)]
+    [InlineData("bitcoin", false)]
+    public void ValidateSeries_AcceptsNamesOnly(string? series, bool valid)
+    {
+        var errors = RequestValidator.ValidateSeries(series, out _);
+
+        Assert.Equal(valid, errors.Count == 0);
+    }
+
+    [Theory]
+    [InlineData(null, DraftSource.LastEntry, true)]
+    [InlineData("last", DraftSource.LastEntry, true)]
+    [InlineData("PLAN", DraftSource.Plan, true)]
+    [InlineData("other", DraftSource.LastEntry, false)]
+    public void ValidateDraftSource_ReadsTheSource(string? source, DraftSource expected, bool valid)
+    {
+        var errors = RequestValidator.ValidateDraftSource(source, out var draftSource);
+
+        Assert.Equal(valid, errors.Count == 0);
+        Assert.Equal(expected, draftSource);
     }
 }

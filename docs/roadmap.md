@@ -1,6 +1,6 @@
 # PerFi roadmap
 
-The UI is redesigned once (Phase 1). Later features then fill slots that already exist.
+The UI is redesigned once (Phase 1). Later features then fill slots that already exist. **Phase 1 is built.**
 
 Each section below is written so an implementation plan can be made from it on its own. It is a specification, not a plan.
 
@@ -13,7 +13,7 @@ Each section below is written so an implementation plan can be made from it on i
 1. [Overview](#overview)
 2. [Rules for every phase](#rules-for-every-phase)
 3. [Current code](#current-code)
-4. [Phase 1: the new UI](#phase-1-the-new-ui)
+4. [Phase 1: the new UI](#phase-1-the-new-ui) (done)
 5. [Later features](#later-features)
 6. [Retirement](#retirement)
 7. [Tax and benefit rules to confirm](#tax-and-benefit-rules-to-confirm)
@@ -22,7 +22,7 @@ Each section below is written so an implementation plan can be made from it on i
 
 | ID | Feature | DB change | Needs first |
 |---|---|---|---|
-| **P1** | [New UI](#phase-1-the-new-ui) | No | — |
+| ~~P1~~ | [New UI](#phase-1-the-new-ui) (done) | No | — |
 | L1 | [Tax treatment per account](#l1-tax-treatment-per-account) | Yes | P1 |
 | L2 | [Account type kind](#l2-account-type-kind) | Yes | P1 |
 | L3 | [Close an account](#l3-close-an-account) | Yes | P1 |
@@ -42,7 +42,7 @@ Each section below is written so an implementation plan can be made from it on i
 | R5 | [Withdrawals](#r5-withdrawals) | No | L1, L5, R2 |
 | R6 | [Monte Carlo](#r6-monte-carlo) | Optional | R5 |
 
-Suggested order: P1, L2, L1, L3, L11, R0, R1, R2, R3, L5, L12, R4, R5, R6, L6, L7. Change it to suit what you want to see first. **Deferred**, to be handled separately and probably last: L9, L10, L13.
+Suggested order: L2, L1, L3, L11, R0, R1, R2, R3, L5, L12, R4, R5, R6, L6, L7. Change it to suit what you want to see first. **Deferred**, to be handled separately and probably last: L9, L10, L13.
 
 Dropped (the other IDs keep their numbers):
 - L4, recording the Roth conversion: nothing needs recording. See [Definitions](#definitions).
@@ -159,22 +159,34 @@ Market also includes interest, dividends, fees and anything not recorded, such a
 | User configuration | birth date, pay cycle, reference pay date, salary raise %, inflation %, retirement age |
 | Snapshots API | list, get, create, update, delete, `bulk-update-cells`. Create accepts any subset of accounts, at least one. Dates are not unique |
 | Other APIs | Full CRUD for accounts, types, type groups, institutions, contributions, plans, salaries, transactions, categories, category groups; reorder where it applies |
-| Projection API | `GET api/networthprojection`: periods to the end of the retirement-age year, with starting, contributed, growth and final amounts, in today's dollars |
-| Projection services | `NetWorthProjectionCalculator`, `ContributionPlanCalculator`, `PayDateSequenceGenerator`, `SalaryLookup`, `InflationAdjuster` |
-| UI pages | Home, Snapshots, CashFlow, Projection, Settings, Login, plus template leftovers Counter and Weather |
+| Screen APIs | `api/home`, `api/update/form`, `api/networth/*`, `api/savings/*`, `api/spending/summary`, `api/progress/*`, `api/retirement/overview`, `api/accounttypes/kinds` |
+| Read models | `PerFi.Domain/Entities/Insights` |
+| Calculations | `PerFi.Application/Services/Insights`: `Ledger`, `AccountKindMap` (the Account kinds table), `PaySchedule`, `ContributionLimits`, `Milestones`, one calculator per screen |
+| Projection services | `NetWorthProjectionCalculator`, `ContributionPlanCalculator`, `PayDateSequenceGenerator`, `SalaryLookup`, `InflationAdjuster`. `GET api/networthprojection` still exists; no screen calls it |
+| UI | `PerFi.Blazor/Pages` (one folder per section), shared pieces in `Components`, SVG charts in `Components/Charts` |
+| Example data | `PerFi.Console/ExampleData/ui_example_backup.json` (made up) |
 
 Behaviour to know:
 
 - Income is a positive transaction, spending a negative one.
 - The projection groups by account type name. A debt with 0% growth and no plan is never paid down.
-- Pages currently calculate totals, changes and milestones in the browser, with three different meanings of "YTD".
-- Charts (ApexCharts) have no dark theme.
+- Kind comes from the account type **name**, until L2 stores it.
+- 2027 limits: only the HSA is entered. Add 401k and IRA to `ContributionLimits` when the IRS publishes them.
+
+Known issues, older than Phase 1 and not fixed by it:
+
+| Issue | Effect | Where |
+|---|---|---|
+| `bulk-update-cells` opens its own transaction while connection retries are on | Always fails on SQL Server. History saves each changed entry with `PUT` instead | `FinanceSnapshotRepository` |
+| The BFF writes a body on `204` responses | Saves work, but the connection is cut and the BFF logs an error | `PerFi.Blazor.BFF` |
+| Creating an account type or institution puts the whole object into the `Location` header | None in the UI, which ignores it | `AccountTypesController`, `InstitutionsController` |
+| The database health check does not trust the local certificate | Container shows unhealthy but works | `docker-compose.yml` |
 
 ---
 
 ## Phase 1: the new UI
 
-**No database changes. Nothing in `PerFi.Infrastructure`, no migration.** Uses data you already have. Every **Planned** slot in the mockup is present and empty (shown as "—").
+**Built.** This is how the screens behave now. It made no database changes. Every **Planned** slot is in place and empty (shown as "—").
 
 ### Navigation
 
@@ -191,7 +203,7 @@ Home, Net Worth, Savings, Spending, Retirement, Progress on the left; Update and
 | Projection: Trends, Detail | Retirement → Overview, Progress → Years |
 | Settings: contribution plans | Savings → Plan |
 
-Also: shared card, stat, table and chart components; a readable dark chart theme; remove `Counter.razor`, `Weather.razor` and `weather.json`; a clear empty state on every screen (never show missing data as zero).
+Every screen has a clear empty state (never show missing data as zero).
 
 ### Change over control
 
@@ -240,7 +252,7 @@ No checking or card balances on Home.
 - Newest entries as columns. Groups collapse; HYSA starts collapsed. Net worth row.
 - Each row: trend line, change and % over the range.
 - Switch cells between values and change per entry.
-- **Edit** keeps today's abilities: change cells (`bulk-update-cells`), change an entry's date, delete an entry. All entries must be reachable, not only the newest ones.
+- **Edit** changes cells and an entry's date, and deletes entries. Every entry is reachable. Each changed entry is saved with its own `PUT`.
 
 **Markets** — Planned (L11).
 
@@ -345,19 +357,11 @@ Read models (names are suggestions). Existing CRUD endpoints stay.
 | Update form | Accounts with previous balances; draft contributions from last entry or plan |
 | Milestones, Upcoming, Years, Debt | As described above |
 
-Preparing later features in Phase 1 is allowed in Domain, Application, API and UI with mock data, never in `Infrastructure` or the database. Keep it small: only the read models and interfaces the Planned slots need, mock implementations in one named place behind a development setting, and mock responses marked as sample data. Empty slots are enough; design stored entities with their feature.
+Preparing later features ahead of their migration is allowed in Domain, Application, API and UI with mock data, never in `Infrastructure` or the database. Phase 1 added only empty Planned slots, so design each feature's read models and stored entities with the feature.
 
-### Not in the mockup
+### Removed
 
-These exist today and are dropped unless you want them kept: the "Today's dollars / Nominal" switch, the projection accuracy table, the income vs expenses chart, and the global date range bar (replaced by per-screen controls).
-
-### Done when
-
-- Every current task can still be done: enter and edit entries, contributions, transactions, plans, salaries, accounts and categories.
-- All totals and changes come from the API.
-- Home, Net Worth, Savings and Progress agree with each other for the same period.
-- Screens work at iPad landscape and laptop widths without sideways page scrolling, and are usable on a phone.
-- Planned slots show no invented numbers.
+The "Today's dollars / Nominal" switch, the projection accuracy table, the income vs expenses chart, the global date range bar (replaced by per-screen controls), and adding one contribution on several dates at once.
 
 ---
 

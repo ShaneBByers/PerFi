@@ -7,9 +7,9 @@
 <Loader @ref="_loader" T="PlanOverview" Load="Load" Context="data">
     <section class="pf-card">
         <div class="stats">
-            <Stat Label="You / year" Value="@Fmt.Money(data.YouPerYear)" />
-            <Stat Label="Employer / year" Value="@Fmt.Money(data.EmployerPerYear)" />
-            <Stat Label="Total / year" Value="@Fmt.Money(data.TotalPerYear)" />
+            <Stat Label="You / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.YouPerYear)" />
+            <Stat Label="Employer / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.EmployerPerYear)" />
+            <Stat Label="Total / year" Value="@Fmt.Money(data.Lines.Count == 0 ? (decimal?)null : data.TotalPerYear)" />
         </div>
     </section>
 

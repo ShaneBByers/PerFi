@@ -33,7 +33,9 @@
         if (room == 0)
             room = Math.Abs(high) * .05 is var share && share > 0 ? share : 1;
 
-        var frame = new ChartFrame(FromZero ? Math.Min(0, low) : low - room, high + room, width, Height);
+        // The padding under the lowest point must not invent negative values.
+        var floor = FromZero ? Math.Min(0, low) : low >= 0 ? Math.Max(0, low - room) : low - room;
+        var frame = new ChartFrame(floor, high + room, width, Height);
         var count = Labels.Count;
 
         foreach (var series in Series)

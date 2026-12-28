@@ -158,7 +158,7 @@ internal static class ProgressCalculator
     {
         var ledger = new Ledger(data);
         if (ledger.Count == 0)
-            return new DebtSummary(0, 0, 0, []);
+            return new DebtSummary(null, null, null, []);
 
         var loans = ledger.Accounts
             .Where(a => a.Kind is AccountKind.Mortgage or AccountKind.Loan)

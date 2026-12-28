@@ -68,9 +68,9 @@ public sealed record YearRow(
     decimal? WorstEntry);
 
 public sealed record DebtSummary(
-    decimal TotalOwed,
-    decimal PaidSinceTracking,
-    decimal PropertyLessMortgage,
+    decimal? TotalOwed,
+    decimal? PaidSinceTracking,
+    decimal? PropertyLessMortgage,
     IReadOnlyList<LoanSummary> Loans);
 
 public sealed record LoanSummary(

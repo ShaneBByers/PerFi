@@ -90,6 +90,8 @@ public class ProgressCalculatorTests
 
         Assert.Empty(ProgressCalculator.Milestones(data, MilestoneSeries.NetWorth).Levels);
         Assert.Empty(ProgressCalculator.Years(data).Years);
-        Assert.Empty(ProgressCalculator.Debt(data).Loans);
+        var debt = ProgressCalculator.Debt(data);
+        Assert.Empty(debt.Loans);
+        Assert.Null(debt.TotalOwed);
     }
 }

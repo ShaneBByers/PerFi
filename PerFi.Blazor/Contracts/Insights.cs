@@ -139,7 +139,7 @@ public sealed record YearRow(
     int Year, bool IsCurrent, decimal Start, decimal End, ChangeBreakdown Change, decimal? YourRate, decimal? TotalRate,
     decimal? Spending, decimal? BestEntry, decimal? WorstEntry);
 
-public sealed record DebtSummary(decimal TotalOwed, decimal PaidSinceTracking, decimal PropertyLessMortgage, IReadOnlyList<LoanSummary> Loans);
+public sealed record DebtSummary(decimal? TotalOwed, decimal? PaidSinceTracking, decimal? PropertyLessMortgage, IReadOnlyList<LoanSummary> Loans);
 
 public sealed record LoanSummary(
     int AccountId, string Name, AccountKind Kind, decimal Owed, decimal Paid, decimal? PercentPaid, decimal LargestOwed,
